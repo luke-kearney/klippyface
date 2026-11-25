@@ -228,7 +228,8 @@ to the companion server, replacing the old 5-minute HTTP polling:
 
 - **Connect:** `ws://{host}:{port}/api/ws/node/{mac}`
 - **On connect:** sends `hello` with identity and `config_version`
-- **Heartbeat:** every 30s, carries `heap_free`, `uptime_s`, `rssi`, `display_count`
+- **Heartbeat:** every 30s, carries `heap_free`, `uptime_s`, `rssi`, `display_count`, and `chip_temp_c` where the chip has a usable sensor (ESP32-S3; not the classic ESP32, whose `temperatureRead()` returns a fixed value on most chips)
+- **Chip temperature:** `ServerClient` reads it every 30 s, online or not, and hands it to `PrinterState`, which shows it as the `node.chip.temperature` key. Like `moonraker.connected` it's held apart from the relayed values, so a full `state` doesn't clear it, and it only bumps the redraw version when the whole degree changes
 - **Commands:** handles `refresh_config` (fetches config on-demand), `config_status` (version check). Both only set a pending flag; `tick()` runs one fetch for any number of requests, outside the WS callback. The fetched JSON is queued for `displayTask` as a heap `char*` (newest wins: an older queued config is evicted and freed) and parsed in place (ArduinoJson zero-copy).
 - **Printer state:** `state` messages go into `PrinterState` (`full: true` replaces everything). A change of `klippyface.state` (the state the server works out: idle, busy, heating, printing, paused, complete, cancelled, error) fires `state:<value>`; a full snapshot fires it again, because the node re-announces after applying a config and its new engines need the current state.
 - **Unmapped states:** a `state:*` trigger with no group on a display switches it to its default group (`AnimationEngine::onTrigger`), so e.g. the printing face doesn't stay up after a cancel.

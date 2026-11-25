@@ -81,11 +81,12 @@ public class NodeStatusService : IDisposable
             _connections.TryRemove(new KeyValuePair<string, NodeConnection>(nodeId, conn));
     }
 
-    public bool Heartbeat(string nodeId)
+    /// <param name="chipTemperature">The node's chip temperature in °C, or null when its heartbeat had none.</param>
+    public bool Heartbeat(string nodeId, double? chipTemperature = null)
     {
         if (_connections.TryGetValue(nodeId, out var conn))
         {
-            conn = conn with { LastHeartbeat = DateTime.UtcNow };
+            conn = conn with { LastHeartbeat = DateTime.UtcNow, ChipTemperature = chipTemperature };
             _connections[nodeId] = conn;
             return true;
         }
@@ -97,6 +98,13 @@ public class NodeStatusService : IDisposable
         return _connections.TryGetValue(nodeId, out var conn)
             && (DateTime.UtcNow - conn.LastHeartbeat) < HeartbeatTimeout;
     }
+
+    /// <summary>
+    /// The chip temperature from the node's last heartbeat, in °C. Null while it's
+    /// offline, or on chips that report none.
+    /// </summary>
+    public double? GetChipTemperature(string nodeId) =>
+        IsOnline(nodeId) && _connections.TryGetValue(nodeId, out var conn) ? conn.ChipTemperature : null;
 
     /// <summary>Connected nodes that have been accepted; pending ones get no printer state or commands.</summary>
     public IEnumerable<string> GetConnectedNodeIds()
@@ -215,6 +223,7 @@ public class NodeStatusService : IDisposable
         uint ConfigVersion,
         DateTime ConnectedAt,
         DateTime LastHeartbeat,
-        bool Pending
+        bool Pending,
+        double? ChipTemperature = null
     );
 }

@@ -51,6 +51,13 @@ private:
     unsigned long _lastOnline = 0;
     static const unsigned long HEARTBEAT_INTERVAL = 30000;
 
+    // Chip temperature in °C, NAN on chips without a usable sensor; read every
+    // CHIP_TEMP_INTERVAL, sent with the heartbeat and shown as node.chip.temperature
+    float _chipTemperature = NAN;
+    unsigned long _lastChipRead = 0;
+    bool _chipReadOnce = false;
+    static const unsigned long CHIP_TEMP_INTERVAL = 30000;
+
     String _nodeId;
     String _friendlyName;
     uint32_t _configVersion = 0;
@@ -61,6 +68,7 @@ private:
     void handleWSEvent(WStype_t type, uint8_t* payload, size_t length);
     void sendHello();
     void sendHeartbeat();
+    void readChipTemperature();
     void handleTextMessage(uint8_t* payload, size_t length);
     void handleState(JsonObjectConst values, bool full);
     void handleDisplayCommand(const JsonDocument& doc);

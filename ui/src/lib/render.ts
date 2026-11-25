@@ -37,12 +37,14 @@ export const COMMON_DATA_KEYS: DataKey[] = [
   { key: 'heater_bed.temperature', label: 'Bed temp', group: 'Bed' },
   { key: 'heater_bed.target', label: 'Bed target', group: 'Bed' },
   { key: 'moonraker.connected', label: 'Moonraker status', group: 'Status' },
+  { key: 'node.chip.temperature', label: 'Display chip temp', group: 'Status' },
 ]
 
 const SAMPLES = new Map<string, string>([
   ['klippyface.state', 'printing'],
   ['klippyface.tool', 'T0'],
   ['moonraker.connected', 'Online'],
+  ['node.chip.temperature', '45°C'],
 ])
 
 /** Sample filament for "spool.<field>" (and per-tool "spool.toolN.<field>") keys. */

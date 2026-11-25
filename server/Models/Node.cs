@@ -23,6 +23,12 @@ public class Node
     /// <summary>Seconds without a trigger or command before the screens sleep while the printer rests; 0 = never.</summary>
     public int SleepAfterSeconds { get; set; } = 300;
 
+    /// <summary>
+    /// Chip temperature in °C from the node's last heartbeat; null while offline or on
+    /// chips without a usable sensor. Live only, not stored: filled in by the node API.
+    /// </summary>
+    public double? ChipTemperature { get; set; }
+
     public bool IsOnline => LastSeen.HasValue && (DateTime.UtcNow - LastSeen.Value).TotalSeconds < 90;
 
     public ICollection<NodeDisplay> Displays { get; set; } = new List<NodeDisplay>();

@@ -13,6 +13,12 @@ public sealed record DataKey(string Key, string Label, string Group);
 /// </summary>
 public static class DataKeyCatalog
 {
+    /// <summary>
+    /// The showing node's own chip temperature. The firmware fills it in itself
+    /// (like moonraker.connected), so the server never relays it.
+    /// </summary>
+    public const string ChipTemperatureKey = "node.chip.temperature";
+
     /// <summary>The fields of a spool's data keys ("spool.name", ...), with labels.</summary>
     public static readonly (string Field, string Label)[] SpoolFields =
     [
@@ -76,6 +82,7 @@ public static class DataKeyCatalog
         keys.Add(new("heater_bed.temperature", "Bed temp", "Bed"));
         keys.Add(new("heater_bed.target", "Bed target", "Bed"));
         keys.Add(new("moonraker.connected", "Moonraker status", "Status"));
+        keys.Add(new(ChipTemperatureKey, "Display chip temp", "Status"));
         return keys;
     }
 }

@@ -24,6 +24,7 @@ public:
     // Printer values from the server's "state" message (called on core 0)
     void applyState(JsonObjectConst values, bool full) { _printerState.apply(values, full); }
     void setMoonrakerConnected(bool connected) { _printerState.setMoonrakerConnected(connected); }
+    void setChipTemperature(float celsius) { _printerState.setChipTemperature(celsius); }
     void directCommand(const String& groupId,
                        const String& setId = "",
                        int16_t loopCount = 0);

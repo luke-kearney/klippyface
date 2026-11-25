@@ -111,6 +111,13 @@ String PrinterState::resolve(const String& key) const {
     if (key == "moonraker.connected") {
         return _moonrakerConnected ? "Online" : "Offline";
     }
+    if (key == ChipTemperatureKey) {
+        int16_t celsius = _chipTemperature;
+        if (celsius == NoChipTemperature) return "--";
+        char buf[12];
+        snprintf(buf, sizeof(buf), "%d°C", celsius);
+        return buf;
+    }
 
     Value value;
     bool found = false;

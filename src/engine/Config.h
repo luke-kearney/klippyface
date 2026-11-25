@@ -58,6 +58,18 @@ public:
         }
     }
 
+    // The node's own chip temperature in °C (NAN: no reading), shown as
+    // node.chip.temperature. Kept apart from the relayed values so a full
+    // state message doesn't clear it; redraws only when the whole degree changes.
+    static constexpr const char* ChipTemperatureKey = "node.chip.temperature";
+    void setChipTemperature(float celsius) {
+        int16_t rounded = isnan(celsius) ? NoChipTemperature : (int16_t)lroundf(celsius);
+        if (_chipTemperature != rounded) {
+            _chipTemperature = rounded;
+            _version++;
+        }
+    }
+
     // Display string for a binding key: "210°C", "42.0%", "--" when unknown
     String resolve(const String& key) const;
 
@@ -83,6 +95,8 @@ private:
     SemaphoreHandle_t       _mutex = nullptr;
     std::map<String, Value> _values;
     volatile bool           _moonrakerConnected = false;
+    static constexpr int16_t NoChipTemperature = INT16_MIN;
+    volatile int16_t        _chipTemperature = NoChipTemperature;
     std::atomic<uint32_t>   _version{0};
 
     PrinterState(const PrinterState&) = delete;
