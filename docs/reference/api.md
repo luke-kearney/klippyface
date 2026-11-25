@@ -28,7 +28,7 @@ The server's one connection to Moonraker (Web UI **Printer** page).
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| GET | `/api/nodes` | List all nodes. `status` is `accepted` or `pending` |
+| GET | `/api/nodes` | List all nodes. `status` is `accepted` or `pending`; `chip_temperature` is the °C from the node's last heartbeat (live only, `null` while offline or on boards without a usable sensor) |
 | POST | `/api/nodes` | Register a node by MAC: `{ mac_address, friendly_name, description }`. The MAC is normalised to `AA:BB:CC:DD:EE:FF` (`400` if it isn't one). If that MAC is already pending, it's accepted instead (`200`); `409` if it's already accepted |
 | POST | `/api/nodes/{id}/accept` | Accept a pending node: `{ friendly_name?, preset_id? }`. `preset_id` adds a display from that board preset, `""` adds none, leaving it out adds the preset for the node's board when it has exactly one. Sends the node `refresh_config` straight away. `409` if already accepted |
 | DELETE | `/api/nodes/pending` | Remove every pending node: `{ removed }`. Boards still on reconnect and come back as pending |
@@ -220,7 +220,7 @@ with a `type` field:
 | Type | Payload | Timing |
 |------|---------|--------|
 | `hello` | `{ node_id, friendly_name, config_version, fw_version, board }` | On connect/reconnect. `board` is the firmware build env (e.g. `esp32dev`, `esp32s3-ws-lcd169`); the server stores it and `fw_version` on the node |
-| `heartbeat` | `{ heap_free, uptime_s, rssi, display_count }` | Every 30s |
+| `heartbeat` | `{ heap_free, uptime_s, rssi, display_count, chip_temp_c? }` | Every 30s. `chip_temp_c` is the chip's internal sensor in °C, one decimal; left out on the classic ESP32, whose sensor is missing on most chips |
 
 ### Server → Node
 
@@ -279,6 +279,7 @@ A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any obj
 | `spool.toolN.name`, `.material`, `.vendor`, `.color`, `.remaining_weight`, `.id` | The spool in tool N, from the `spool_id` variable of its `T<N>` macro (Moonraker's multi-tool Spoolman setup: `variable_spool_id`, set with `SET_GCODE_VARIABLE`, and `SET_ACTIVE_SPOOL` in the macro). Only for tools whose macro has a spool | `"Ocean Blue"` |
 | `print_stats.state` | Klipper's raw print state: `standby`, `printing`, `paused`, `complete`, `cancelled`, `error` | `"printing"` |
 | `moonraker.connected` | Node-side: server and Moonraker both reachable, Klipper ready | `"Online"` / `"Offline"` |
+| `node.chip.temperature` | Node-side: the showing node's own chip temperature, read every 30 s. It measures the chip, which runs well above room temperature, and is only rough (several °C): a board health reading, not ambient. `--` on the classic ESP32 | `"45°C"` |
 
 ### Printer States
 

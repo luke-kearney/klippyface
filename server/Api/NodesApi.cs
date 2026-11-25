@@ -27,8 +27,12 @@ public static class NodesApi
 
         var nodes = app.MapGroup("/api/nodes");
 
-        nodes.MapGet("/", async (KlippyfaceDbContext db) =>
-            await db.Nodes.OrderBy(n => n.FriendlyName).ToListAsync());
+        nodes.MapGet("/", async (KlippyfaceDbContext db, NodeStatusService statusService) =>
+        {
+            var list = await db.Nodes.OrderBy(n => n.FriendlyName).ToListAsync();
+            foreach (var node in list) node.ChipTemperature = statusService.GetChipTemperature(node.MacAddress);
+            return list;
+        });
 
         nodes.MapPost("/", async (KlippyfaceDbContext db, NodeRegistry registry, Node node) =>
         {
@@ -56,13 +60,15 @@ public static class NodesApi
             return Results.Created($"/api/nodes/{node.Id}", node);
         });
 
-        nodes.MapGet("/{id}", async (KlippyfaceDbContext db, string id) =>
+        nodes.MapGet("/{id}", async (KlippyfaceDbContext db, NodeStatusService statusService, string id) =>
         {
             var node = await db.Nodes
                 .Include(n => n.Displays.OrderBy(d => d.SortOrder))
                 .Include(n => n.Assignments)
                 .FirstOrDefaultAsync(n => n.Id == id);
-            return node is null ? Results.NotFound() : Results.Ok(node);
+            if (node is null) return Results.NotFound();
+            node.ChipTemperature = statusService.GetChipTemperature(node.MacAddress);
+            return Results.Ok(node);
         });
 
         nodes.MapPut("/{id}", async (KlippyfaceDbContext db, string id, NodeUpdate input, NodePublisher publisher) =>
@@ -346,7 +352,7 @@ public static class NodesApi
                     }
                     case "heartbeat":
                     {
-                        statusService.Heartbeat(macAddress);
+                        statusService.Heartbeat(macAddress, ReadChipTemperature(msg));
                         await PersistLastSeenAsync(scopeFactory, dbNodeId);
                         break;
                     }
@@ -361,6 +367,12 @@ public static class NodesApi
             statusService.Unregister(macAddress, ws);
         }
     }
+
+    /// <summary>The heartbeat's <c>chip_temp_c</c>, if it's a believable chip temperature.</summary>
+    public static double? ReadChipTemperature(JsonObject heartbeat) =>
+        heartbeat["chip_temp_c"] is JsonValue v && v.TryGetValue<double>(out var c) && c is >= -40 and <= 150
+            ? Math.Round(c, 1)
+            : null;
 
     private static void WarnRefused(ILogger log, string mac)
     {

@@ -19,6 +19,8 @@ export interface Node {
   /** Seconds without a trigger or command before the screens sleep while the printer rests; 0 = never. */
   sleepAfterSeconds: number
   isOnline: boolean
+  /** Chip temperature in °C from the last heartbeat; null while offline or on boards without a usable sensor. */
+  chipTemperature: number | null
   displays?: NodeDisplay[]
   assignments?: Assignment[]
 }

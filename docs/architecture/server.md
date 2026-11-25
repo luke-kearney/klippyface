@@ -50,7 +50,7 @@ server/
     ├── NodeRegistry.cs           # Unknown MACs → pending nodes (cap 10), accept, remove, clear pending
     ├── NodePublisher.cs          # Mark groups pending; publish = bump + refresh affected nodes
     ├── PendingPublishSweeper.cs  # Background: publish groups idle for 60 s
-    ├── NodeStatusService.cs      # Track online/offline, last seen; per-socket send lock, coalesced refresh_config; pending sockets get no broadcasts
+    ├── NodeStatusService.cs      # Track online/offline, last seen, latest chip temperature (in memory); per-socket send lock, coalesced refresh_config; pending sockets get no broadcasts
     ├── Discovery/
     │   ├── DiscoveryAdvertiser.cs    # Hosted: mDNS advertisement of _klippyface._tcp once Kestrel is listening; goodbye on shutdown
     │   ├── DiscoveryProfile.cs       # Pure: endpoint from listen addresses, instance name, interface filter, TXT records

@@ -503,3 +503,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 - **Node grouping** — assign the same content to multiple nodes at once
 - **Config versioning** — history of config changes, rollback support
 - **FQDN Moonraker host support** — extend captive portal to accept hostnames (not just IPs)
+
+## 2026-11-25: Nodes report their chip temperature; faces read it on the node
+
+**Context:** A user asked for each display's internal temperature (discussion #14, #58). Getting it into Klipper or Moonraker is split out (#59, #60).
+
+**Decision:** The firmware reads `temperatureRead()` every 30 s and sends it as `chip_temp_c` in the heartbeat; the server keeps the latest value on the live connection only, not in the database, and the node API shows it as `chip_temperature`. Faces bind `node.chip.temperature`, which the node fills in itself, like `moonraker.connected`, instead of the server relaying a per-node value through the shared printer state. The classic ESP32 reports nothing: its sensor is missing on most chips and `temperatureRead()` then returns a fixed 53.3 °C.
+
+**Consequences:** No migration, and the value disappears when the node goes offline. On a face, the key shows the node's own chip, so one face shared by several nodes shows each node's value. The reading is the chip, not the air, and is rough; the docs and UI label it as chip temperature. Checked by server tests and firmware builds for all three boards only; neither the `--` on an `esp32dev` nor an S3 reading is verified on hardware yet.
+
+---

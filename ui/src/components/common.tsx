@@ -153,6 +153,11 @@ export function relativeTime(iso: string | null | undefined): string {
   return parseServerDate(iso).toLocaleDateString()
 }
 
+/** A node's chip temperature, whole degrees like the firmware shows it. */
+export function formatChipTemp(celsius: number): string {
+  return `${Math.round(celsius)}°C`
+}
+
 /** Server timestamps are UTC but EF/SQLite drops the zone suffix. */
 export function parseServerDate(iso: string): Date {
   return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z')

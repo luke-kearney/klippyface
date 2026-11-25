@@ -37,6 +37,7 @@ public class DataKeyCatalogTests
         Assert.Contains("print_stats.progress", keys);
         Assert.Contains(PrinterStateStore.NozzleTemperatureKey, keys);
         Assert.Contains("heater_bed.temperature", keys);
+        Assert.Contains(DataKeyCatalog.ChipTemperatureKey, keys);
     }
 
     [Fact]

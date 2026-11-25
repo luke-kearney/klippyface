@@ -12,6 +12,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  formatChipTemp,
   Loading,
   Page,
   PageHeader,
@@ -63,6 +64,9 @@ export function NodeDetailPage() {
               </>
             )}
             {node.firmwareVersion && <> · fw {node.firmwareVersion}</>}
+            {node.chipTemperature != null && (
+              <span title="The board's chip, not the air around it"> · chip {formatChipTemp(node.chipTemperature)}</span>
+            )}
           </>
         }
         actions={

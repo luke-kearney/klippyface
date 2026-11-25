@@ -71,6 +71,12 @@ void ServerClient::tick() {
 
     if (_connected) _lastOnline = millis();
 
+    if (!_chipReadOnce || millis() - _lastChipRead > CHIP_TEMP_INTERVAL) {
+        readChipTemperature();
+        _lastChipRead = millis();
+        _chipReadOnce = true;
+    }
+
     if (_connected && millis() - _lastHeartbeat > HEARTBEAT_INTERVAL) {
         sendHeartbeat();
         _lastHeartbeat = millis();
@@ -157,10 +163,23 @@ void ServerClient::sendHeartbeat() {
     doc["uptime_s"] = millis() / 1000;
     doc["rssi"] = WiFi.RSSI();
     doc["display_count"] = 2;
+    // Left out where there's no reading, so the server shows nothing rather than a guess
+    if (!isnan(_chipTemperature)) doc["chip_temp_c"] = roundf(_chipTemperature * 10.0f) / 10.0f;
 
     String output;
     serializeJson(doc, output);
     _ws.sendTXT(output);
+}
+
+void ServerClient::readChipTemperature() {
+#if CONFIG_IDF_TARGET_ESP32
+    // The classic ESP32's sensor is missing on most chips (temperatureRead() then
+    // returns a fixed 53.3 °C), so it reports nothing rather than a made-up value
+    _chipTemperature = NAN;
+#else
+    _chipTemperature = temperatureRead();
+#endif
+    if (_display) _display->setChipTemperature(_chipTemperature);
 }
 
 void ServerClient::handleTextMessage(uint8_t* payload, size_t length) {
