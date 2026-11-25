@@ -30,7 +30,7 @@ public static class NodesApi
         nodes.MapGet("/", async (KlippyfaceDbContext db, NodeStatusService statusService) =>
         {
             var list = await db.Nodes.OrderBy(n => n.FriendlyName).ToListAsync();
-            foreach (var node in list) node.ChipTemperature = statusService.GetChipTemperature(node.MacAddress);
+            foreach (var node in list) FillChip(node, statusService);
             return list;
         });
 
@@ -67,7 +67,7 @@ public static class NodesApi
                 .Include(n => n.Assignments)
                 .FirstOrDefaultAsync(n => n.Id == id);
             if (node is null) return Results.NotFound();
-            node.ChipTemperature = statusService.GetChipTemperature(node.MacAddress);
+            FillChip(node, statusService);
             return Results.Ok(node);
         });
 
@@ -368,11 +368,25 @@ public static class NodesApi
         }
     }
 
-    /// <summary>The heartbeat's <c>chip_temp_c</c>, if it's a believable chip temperature.</summary>
-    public static double? ReadChipTemperature(JsonObject heartbeat) =>
-        heartbeat["chip_temp_c"] is JsonValue v && v.TryGetValue<double>(out var c) && c is >= -40 and <= 150
-            ? Math.Round(c, 1)
-            : null;
+    /// <summary>
+    /// The heartbeat's <c>chip_temp_c</c>: a believable °C value, <c>null</c> for a chip
+    /// without a usable sensor, or left out (older firmware, no reading yet).
+    /// </summary>
+    public static ChipReading ReadChipTemperature(JsonObject heartbeat)
+    {
+        if (!heartbeat.TryGetPropertyValue("chip_temp_c", out var value)) return ChipReading.Unknown;
+        if (value is null) return ChipReading.NotSupported;
+        return value is JsonValue v && v.TryGetValue<double>(out var c) && c is >= -40 and <= 150
+            ? new ChipReading(true, Math.Round(c, 1))
+            : ChipReading.Unknown;
+    }
+
+    private static void FillChip(Node node, NodeStatusService statusService)
+    {
+        var chip = statusService.GetChipReading(node.MacAddress);
+        node.ChipTemperature = chip.Celsius;
+        node.ChipTemperatureSupported = chip.Supported;
+    }
 
     private static void WarnRefused(ILogger log, string mac)
     {

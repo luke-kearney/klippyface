@@ -21,6 +21,8 @@ export interface Node {
   isOnline: boolean
   /** Chip temperature in °C from the last heartbeat; null while offline or on boards without a usable sensor. */
   chipTemperature: number | null
+  /** False when the node reports its chip has no usable temperature sensor (classic ESP32); null when unknown. */
+  chipTemperatureSupported: boolean | null
   displays?: NodeDisplay[]
   assignments?: Assignment[]
 }

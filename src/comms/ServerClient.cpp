@@ -163,8 +163,12 @@ void ServerClient::sendHeartbeat() {
     doc["uptime_s"] = millis() / 1000;
     doc["rssi"] = WiFi.RSSI();
     doc["display_count"] = 2;
-    // Left out where there's no reading, so the server shows nothing rather than a guess
-    if (!isnan(_chipTemperature)) doc["chip_temp_c"] = roundf(_chipTemperature * 10.0f) / 10.0f;
+    // null: this chip has no usable sensor. Left out while a supported chip has no reading
+    if (!CHIP_TEMP_SUPPORTED) {
+        doc["chip_temp_c"] = nullptr;
+    } else if (!isnan(_chipTemperature)) {
+        doc["chip_temp_c"] = roundf(_chipTemperature * 10.0f) / 10.0f;
+    }
 
     String output;
     serializeJson(doc, output);
@@ -172,13 +176,16 @@ void ServerClient::sendHeartbeat() {
 }
 
 void ServerClient::readChipTemperature() {
-#if CONFIG_IDF_TARGET_ESP32
-    // The classic ESP32's sensor is missing on most chips (temperatureRead() then
-    // returns a fixed 53.3 °C), so it reports nothing rather than a made-up value
-    _chipTemperature = NAN;
-#else
-    _chipTemperature = temperatureRead();
-#endif
+    _chipTemperature = CHIP_TEMP_SUPPORTED ? temperatureRead() : NAN;
+    if (!_chipReadOnce) {
+        if (!CHIP_TEMP_SUPPORTED) {
+            Serial.printf("[%s] Chip temperature: not supported on this chip\n", TAG);
+        } else if (isnan(_chipTemperature)) {
+            Serial.printf("[%s] Chip temperature: no reading\n", TAG);
+        } else {
+            Serial.printf("[%s] Chip temperature: %.1f°C\n", TAG, _chipTemperature);
+        }
+    }
     if (_display) _display->setChipTemperature(_chipTemperature);
 }
 

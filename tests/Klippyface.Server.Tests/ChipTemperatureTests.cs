@@ -14,29 +14,32 @@ public class ChipTemperatureTests : IDisposable
     public void Dispose() => _status.Dispose();
 
     [Theory]
-    [InlineData("""{"type":"heartbeat","chip_temp_c":41.26}""", 41.3)]
-    [InlineData("""{"type":"heartbeat","chip_temp_c":38}""", 38.0)]
-    [InlineData("""{"type":"heartbeat"}""", null)]
-    [InlineData("""{"type":"heartbeat","chip_temp_c":"hot"}""", null)]
-    [InlineData("""{"type":"heartbeat","chip_temp_c":null}""", null)]
-    [InlineData("""{"type":"heartbeat","chip_temp_c":-273}""", null)]
-    [InlineData("""{"type":"heartbeat","chip_temp_c":900}""", null)]
-    public void Heartbeat_chip_temperature_is_read_when_believable(string json, double? expected) =>
-        Assert.Equal(expected, NodesApi.ReadChipTemperature(JsonNode.Parse(json)!.AsObject()));
+    [InlineData("""{"type":"heartbeat","chip_temp_c":41.26}""", true, 41.3)]
+    [InlineData("""{"type":"heartbeat","chip_temp_c":38}""", true, 38.0)]
+    [InlineData("""{"type":"heartbeat","chip_temp_c":null}""", false, null)]
+    [InlineData("""{"type":"heartbeat"}""", null, null)]
+    [InlineData("""{"type":"heartbeat","chip_temp_c":"hot"}""", null, null)]
+    [InlineData("""{"type":"heartbeat","chip_temp_c":-273}""", null, null)]
+    [InlineData("""{"type":"heartbeat","chip_temp_c":900}""", null, null)]
+    public void Heartbeat_chip_temperature_is_read_when_believable(string json, bool? supported, double? celsius) =>
+        Assert.Equal(new ChipReading(supported, celsius), NodesApi.ReadChipTemperature(JsonNode.Parse(json)!.AsObject()));
 
     [Fact]
     public void Latest_heartbeat_value_is_kept_and_a_missing_one_clears_it()
     {
-        Assert.Null(_status.GetChipTemperature(Mac));
+        Assert.Equal(ChipReading.Unknown, _status.GetChipReading(Mac));
 
         _status.Register(Mac, new RecordingSocket(), 1);
-        Assert.Null(_status.GetChipTemperature(Mac));
+        Assert.Equal(ChipReading.Unknown, _status.GetChipReading(Mac));
 
-        _status.Heartbeat(Mac, 44.5);
-        Assert.Equal(44.5, _status.GetChipTemperature(Mac));
+        _status.Heartbeat(Mac, new ChipReading(true, 44.5));
+        Assert.Equal(44.5, _status.GetChipReading(Mac).Celsius);
 
-        _status.Heartbeat(Mac, null);
-        Assert.Null(_status.GetChipTemperature(Mac));
+        _status.Heartbeat(Mac);
+        Assert.Equal(ChipReading.Unknown, _status.GetChipReading(Mac));
+
+        _status.Heartbeat(Mac, ChipReading.NotSupported);
+        Assert.False(_status.GetChipReading(Mac).Supported);
     }
 
     [Fact]
@@ -44,9 +47,9 @@ public class ChipTemperatureTests : IDisposable
     {
         var socket = new RecordingSocket();
         _status.Register(Mac, socket, 1);
-        _status.Heartbeat(Mac, 44.5);
+        _status.Heartbeat(Mac, new ChipReading(true, 44.5));
 
         _status.Unregister(Mac, socket);
-        Assert.Null(_status.GetChipTemperature(Mac));
+        Assert.Equal(ChipReading.Unknown, _status.GetChipReading(Mac));
     }
 }
