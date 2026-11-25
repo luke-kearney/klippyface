@@ -19,7 +19,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
-  formatChipTemp,
+  ChipTemp,
   Loading,
   Page,
   PageHeader,
@@ -68,9 +68,7 @@ export function NodesPage() {
               {n.description && <p className="line-clamp-2 text-sm text-muted-foreground">{n.description}</p>}
               <div className="flex items-center gap-4 text-xs text-muted-foreground">
                 <span>Seen {relativeTime(n.lastSeen)}</span>
-                {n.chipTemperature != null && (
-                  <span title="The board's chip, not the air around it">chip {formatChipTemp(n.chipTemperature)}</span>
-                )}
+                <ChipTemp node={n} />
                 <span className="ml-auto">config v{n.lastConfigVersion}</span>
               </div>
             </Card>

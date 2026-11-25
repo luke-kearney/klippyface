@@ -81,12 +81,12 @@ public class NodeStatusService : IDisposable
             _connections.TryRemove(new KeyValuePair<string, NodeConnection>(nodeId, conn));
     }
 
-    /// <param name="chipTemperature">The node's chip temperature in °C, or null when its heartbeat had none.</param>
-    public bool Heartbeat(string nodeId, double? chipTemperature = null)
+    /// <param name="chip">The chip temperature the heartbeat carried; <see cref="ChipReading.Unknown"/> if none.</param>
+    public bool Heartbeat(string nodeId, ChipReading? chip = null)
     {
         if (_connections.TryGetValue(nodeId, out var conn))
         {
-            conn = conn with { LastHeartbeat = DateTime.UtcNow, ChipTemperature = chipTemperature };
+            conn = conn with { LastHeartbeat = DateTime.UtcNow, Chip = chip ?? ChipReading.Unknown };
             _connections[nodeId] = conn;
             return true;
         }
@@ -100,11 +100,11 @@ public class NodeStatusService : IDisposable
     }
 
     /// <summary>
-    /// The chip temperature from the node's last heartbeat, in °C. Null while it's
-    /// offline, or on chips that report none.
+    /// The chip temperature from the node's last heartbeat; <see cref="ChipReading.Unknown"/>
+    /// while it's offline or before its first heartbeat.
     /// </summary>
-    public double? GetChipTemperature(string nodeId) =>
-        IsOnline(nodeId) && _connections.TryGetValue(nodeId, out var conn) ? conn.ChipTemperature : null;
+    public ChipReading GetChipReading(string nodeId) =>
+        IsOnline(nodeId) && _connections.TryGetValue(nodeId, out var conn) ? conn.Chip : ChipReading.Unknown;
 
     /// <summary>Connected nodes that have been accepted; pending ones get no printer state or commands.</summary>
     public IEnumerable<string> GetConnectedNodeIds()
@@ -223,7 +223,20 @@ public class NodeStatusService : IDisposable
         uint ConfigVersion,
         DateTime ConnectedAt,
         DateTime LastHeartbeat,
-        bool Pending,
-        double? ChipTemperature = null
-    );
+        bool Pending
+    )
+    {
+        public ChipReading Chip { get; init; } = ChipReading.Unknown;
+    }
+}
+
+/// <summary>
+/// A node's chip temperature. <paramref name="Supported"/> is false when the node says
+/// its chip has no usable sensor, null when it hasn't said (older firmware, no
+/// heartbeat yet, offline).
+/// </summary>
+public readonly record struct ChipReading(bool? Supported, double? Celsius)
+{
+    public static readonly ChipReading Unknown = new(null, null);
+    public static readonly ChipReading NotSupported = new(false, null);
 }

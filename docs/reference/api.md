@@ -28,7 +28,7 @@ The server's one connection to Moonraker (Web UI **Printer** page).
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| GET | `/api/nodes` | List all nodes. `status` is `accepted` or `pending`; `chip_temperature` is the °C from the node's last heartbeat (live only, `null` while offline or on boards without a usable sensor) |
+| GET | `/api/nodes` | List all nodes. `status` is `accepted` or `pending`; `chip_temperature` is the °C from the node's last heartbeat; `chip_temperature_supported` is `false` when the node says its chip has no usable sensor, `null` when unknown (live only: both `null` while offline) |
 | POST | `/api/nodes` | Register a node by MAC: `{ mac_address, friendly_name, description }`. The MAC is normalised to `AA:BB:CC:DD:EE:FF` (`400` if it isn't one). If that MAC is already pending, it's accepted instead (`200`); `409` if it's already accepted |
 | POST | `/api/nodes/{id}/accept` | Accept a pending node: `{ friendly_name?, preset_id? }`. `preset_id` adds a display from that board preset, `""` adds none, leaving it out adds the preset for the node's board when it has exactly one. Sends the node `refresh_config` straight away. `409` if already accepted |
 | DELETE | `/api/nodes/pending` | Remove every pending node: `{ removed }`. Boards still on reconnect and come back as pending |
@@ -220,7 +220,7 @@ with a `type` field:
 | Type | Payload | Timing |
 |------|---------|--------|
 | `hello` | `{ node_id, friendly_name, config_version, fw_version, board }` | On connect/reconnect. `board` is the firmware build env (e.g. `esp32dev`, `esp32s3-ws-lcd169`); the server stores it and `fw_version` on the node |
-| `heartbeat` | `{ heap_free, uptime_s, rssi, display_count, chip_temp_c? }` | Every 30s. `chip_temp_c` is the chip's internal sensor in °C, one decimal; left out on the classic ESP32, whose sensor is missing on most chips |
+| `heartbeat` | `{ heap_free, uptime_s, rssi, display_count, chip_temp_c? }` | Every 30s. `chip_temp_c` is the chip's internal sensor in °C, one decimal; `null` on the classic ESP32, whose sensor is missing on most chips; left out while a supported chip has no reading |
 
 ### Server → Node
 

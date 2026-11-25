@@ -51,9 +51,17 @@ private:
     unsigned long _lastOnline = 0;
     static const unsigned long HEARTBEAT_INTERVAL = 30000;
 
-    // Chip temperature in °C, NAN on chips without a usable sensor; read every
-    // CHIP_TEMP_INTERVAL, sent with the heartbeat and shown as node.chip.temperature
+    // Chip temperature in °C, NAN until read or on chips without a usable sensor;
+    // read every CHIP_TEMP_INTERVAL, sent with the heartbeat and shown as
+    // node.chip.temperature
     float _chipTemperature = NAN;
+#if CONFIG_IDF_TARGET_ESP32
+    // The classic ESP32's sensor is missing on most chips (temperatureRead() then
+    // returns a fixed 53.3 °C), so it reports "not supported" rather than a made-up value
+    static constexpr bool CHIP_TEMP_SUPPORTED = false;
+#else
+    static constexpr bool CHIP_TEMP_SUPPORTED = true;
+#endif
     unsigned long _lastChipRead = 0;
     bool _chipReadOnce = false;
     static const unsigned long CHIP_TEMP_INTERVAL = 30000;

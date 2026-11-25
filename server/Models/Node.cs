@@ -29,6 +29,12 @@ public class Node
     /// </summary>
     public double? ChipTemperature { get; set; }
 
+    /// <summary>
+    /// False when the node reports its chip has no usable temperature sensor (the
+    /// classic ESP32); null when unknown. Live only, like <see cref="ChipTemperature"/>.
+    /// </summary>
+    public bool? ChipTemperatureSupported { get; set; }
+
     public bool IsOnline => LastSeen.HasValue && (DateTime.UtcNow - LastSeen.Value).TotalSeconds < 90;
 
     public ICollection<NodeDisplay> Displays { get; set; } = new List<NodeDisplay>();
