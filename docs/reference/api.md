@@ -253,7 +253,7 @@ with a `type` field:
 |------|-----------------|
 | `text` | Draws static text string. Color from `color` field. |
 | `sprite` | Draws a named sprite from `sprites` dict at `(x, y)`. |
-| `datavalue` | Resolves a data binding key from the relayed printer state, formats the value, and draws it centred on `(x, y)`. |
+| `datavalue` | Resolves a data binding key from the relayed printer state, formats the value, and draws it centred on `(x, y)`. A value too long for its line scrolls through it, one character every 300 ms; on a round panel the line is the chord that fits inside the circle at that height. |
 
 Any element can also have `color_key`: a data key whose value is a `#RRGGBB` colour (e.g. `spool.color`). On a colour panel the element is drawn in that colour, and redrawn when it changes; `color` is used while the key has no colour, on monochrome panels, and by firmware without colour keys. The key is sent to the node like a bound data key. Left out of the config when unset.
 
@@ -279,6 +279,9 @@ A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any obj
 | `spool.color` | Its colour as `#RRGGBB` (the first colour of a multi-colour filament) | `"#1B1B1B"` |
 | `spool.remaining_weight` | Grams left, rounded; keys ending `_weight` are shown with `g`. Refreshed every 60 s | `"743g"` |
 | `spool.id` | The Spoolman spool id | `"1"` |
+| `spool.diameter`, `spool.density` | The filament's diameter (mm) and density (g/cm³) from Spoolman, used for `klippyface.print.used_weight` | `"1.8"`, `"1.2"` |
+| `klippyface.print.used_length` | Filament the current (or last) print has used, in metres, from `print_stats.filament_used`; keys ending `_length` are shown with `m` | `"1.52m"` |
+| `klippyface.print.used_weight` | The same in grams, worked out from the active spool's diameter and density. Gone without an active spool that has both | `"5g"` |
 | `spool.toolN.name`, `.material`, `.vendor`, `.color`, `.remaining_weight`, `.id` | The spool in tool N, from the `spool_id` variable of its `T<N>` macro (Moonraker's multi-tool Spoolman setup: `variable_spool_id`, set with `SET_GCODE_VARIABLE`, and `SET_ACTIVE_SPOOL` in the macro). Only for tools whose macro has a spool | `"Ocean Blue"` |
 | `print_stats.state` | Klipper's raw print state: `standby`, `printing`, `paused`, `complete`, `cancelled`, `error` | `"printing"` |
 | `moonraker.connected` | Node-side: server and Moonraker both reachable, Klipper ready | `"Online"` / `"Offline"` |

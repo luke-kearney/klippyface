@@ -22,6 +22,12 @@ public sealed class PrinterStateStore
     public const string NozzleTemperatureKey = "klippyface.nozzle.temperature";
     public const string NozzleTargetKey = "klippyface.nozzle.target";
 
+    /// <summary>Filament the current (or last) print has used, in metres; Klipper only has millimetres.</summary>
+    public const string UsedLengthKey = "klippyface.print.used_length";
+
+    /// <summary>The same in grams, worked out from the active spool's diameter and density.</summary>
+    public const string UsedWeightKey = "klippyface.print.used_weight";
+
     /// <summary>
     /// Keys the server works out itself. print_stats has no progress field in
     /// Klipper, but faces have always bound to "print_stats.progress"; it follows
@@ -37,7 +43,29 @@ public sealed class PrinterStateStore
         (ToolKey, (v, _) => ToolIndex(ActiveExtruder(v)) is { } tool ? JsonValue.Create($"T{tool}") : null),
         (NozzleTemperatureKey, (v, _) => v.GetValueOrDefault($"{ActiveExtruder(v)}.temperature")),
         (NozzleTargetKey, (v, _) => v.GetValueOrDefault($"{ActiveExtruder(v)}.target")),
+        (UsedLengthKey, (v, _) => UsedMillimetres(v) is { } mm ? JsonValue.Create(Math.Round(mm / 1000, 2)) : null),
+        (UsedWeightKey, (v, _) => UsedGrams(v) is { } grams ? JsonValue.Create(Math.Round(grams)) : null),
     ];
+
+    private static double? UsedMillimetres(IReadOnlyDictionary<string, JsonNode?> v) =>
+        Positive(v, "print_stats.filament_used", orZero: true);
+
+    /// <summary>Length × cross-section × density, for the active spool; null without a spool that has both.</summary>
+    private static double? UsedGrams(IReadOnlyDictionary<string, JsonNode?> v)
+    {
+        if (UsedMillimetres(v) is not { } mm) return null;
+        if (Positive(v, "spool.diameter") is not { } diameter) return null;
+        if (Positive(v, "spool.density") is not { } density) return null;
+        var cubicCentimetres = mm * Math.PI * (diameter / 2) * (diameter / 2) / 1000;
+        return cubicCentimetres * density;
+    }
+
+    /// <summary>A number that is present and above zero (or zero too, with <paramref name="orZero"/>).</summary>
+    private static double? Positive(IReadOnlyDictionary<string, JsonNode?> v, string key, bool orZero = false) =>
+        v.GetValueOrDefault(key) is JsonValue value && value.TryGetValue<double>(out var number)
+        && (number > 0 || (orZero && number == 0))
+            ? number
+            : null;
 
     /// <summary>
     /// The extruder in use. Single-extruder printers always report "extruder"; a
