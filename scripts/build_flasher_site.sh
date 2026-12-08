@@ -20,6 +20,7 @@ boards=(
   "esp32dev|ESP32|ESP32 DevKit"
   "esp32s3-ws-lcd169|ESP32-S3|Waveshare ESP32-S3-Touch-LCD-1.69"
   "esp32s3-ws-lcd128|ESP32-S3|Waveshare ESP32-S3-LCD-1.28"
+  "esp32s3-ws-touch-lcd128|ESP32-S3|Waveshare ESP32-S3-Touch-LCD-1.28"
 )
 
 rm -rf "$out"

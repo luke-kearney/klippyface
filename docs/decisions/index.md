@@ -513,3 +513,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** No migration, and the value disappears when the node goes offline. On a face, the key shows the node's own chip, so one face shared by several nodes shows each node's value. The reading is the chip, not the air, and is rough; the docs and UI label it as chip temperature. Checked by server tests and firmware builds for all three boards only; neither the `--` on an `esp32dev` nor an S3 reading is verified on hardware yet.
 
 ---
+
+## 2026-12-08: The Touch 1.28 board gets its own firmware build
+
+**Context:** The first round board tested on hardware (#29) was the Waveshare ESP32-S3-Touch-LCD-1.28, not the ESP32-S3-LCD-1.28 the `esp32s3-ws-lcd128` build and preset were written for. Chip, PSRAM and USB-UART are the same, but the panel's reset and backlight are on GPIO 14 and 2 instead of 12 and 40, so the screen stayed black until the pins were edited by hand. A second server preset alone would have fixed that, since the server's pins override the firmware's. It would not let the firmware draw before the server has answered (WiFi setup, waiting to be accepted, the boot splash in #26), which needs the panel pins in the firmware. Detecting the variant at boot by probing for the CST816S touch chip on I2C was considered: the chip doesn't answer while asleep, and there is no non-touch board here to check the negative case.
+
+**Decision:** A fourth env, `esp32s3-ws-touch-lcd128`, with its own `Board.h` block and board name, built and released like the others and offered in the flasher. The server has a preset per board name, so accepting a node still fills in the right display. Both round presets stay selectable for any node in the Web UI, which keeps a Touch board on the 0.8.0 `esp32s3-ws-lcd128` firmware usable.
+
+**Consequences:** One more binary per release and CI build, and the user has to pick the right round board in the flasher; the wrong one gives a black screen, fixed by picking the other preset or reflashing. `Board.h` still holds bus fallbacks only: the built-in default display (driver, pins, size) each Waveshare build needs for pre-config screens comes with #26. The Touch board's display is verified on hardware with these pins on the 0.8.0 `esp32s3-ws-lcd128` build; the new build itself, the touch panel and the non-touch board's pins are not.
+
+---

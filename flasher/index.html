@@ -80,15 +80,19 @@
       <div><strong>Waveshare ESP32-S3-Touch-LCD-1.69</strong><span>ST7789V2 240×280. Verified on hardware</span></div>
     </label>
     <label class="board">
+      <input type="radio" name="board" value="esp32s3-ws-touch-lcd128">
+      <div><strong>Waveshare ESP32-S3-Touch-LCD-1.28 (round, touch)</strong><span>GC9A01 240×240. Verified on hardware</span></div>
+    </label>
+    <label class="board">
       <input type="radio" name="board" value="esp32s3-ws-lcd128">
-      <div><strong>Waveshare ESP32-S3-LCD-1.28 (round)</strong><span>GC9A01 240×240. Untested on hardware: please report on <a href="https://github.com/luke-kearney/klippyface/issues/29">#29</a></span></div>
+      <div><strong>Waveshare ESP32-S3-LCD-1.28 (round, no touch)</strong><span>GC9A01 240×240. Untested on hardware: please report on <a href="https://github.com/luke-kearney/klippyface/issues/29">#29</a></span></div>
     </label>
     <label class="board">
       <input type="radio" name="board" value="esp32dev">
       <div><strong>ESP32 DevKit (ESP-WROOM-32)</strong><span>With an SH1106 OLED or HX8347D TFT</span></div>
     </label>
   </div>
-  <p class="muted" style="margin-top:10px">Both Waveshare boards are ESP32-S3 chips, so the flasher can't tell them apart: pick the right one.</p>
+  <p class="muted" style="margin-top:10px">The Waveshare boards are all ESP32-S3 chips, so the flasher can't tell them apart: pick the right one. The two round boards look alike but wire the screen differently, and the wrong one leaves it black.</p>
 
   <h2>2. Plug it in and install</h2>
   <p>Connect the board with a USB data cable, then click Install and pick its serial port. Choose <strong>erase</strong> when asked on a first install. Installing resets the board's settings either way; you set WiFi again in the next step.</p>
