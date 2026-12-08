@@ -126,6 +126,7 @@ npm run build
 | Starter faces for every printer state | ✅ Done — imported on first run, or from the Groups page; sized packs for 320×240, 240×320, 240×280 and round 240×240 colour displays ([#32](https://github.com/luke-kearney/klippyface/issues/32)) |
 | Display chip temperature | ✅ Nodes page and `node.chip.temperature` data key. Hardware-verified: the classic ESP32 reports "not supported", the ESP32-S3 a reading ([#58](https://github.com/luke-kearney/klippyface/issues/58)) |
 | Display brightness and rotation | ✅ Brightness per node and per display (a display's is a share of its node's), rotation in 90° steps, both on the node page. Backlight dimming hardware-verified on the Waveshare ESP32-S3-Touch-LCD-1.28; SH1106 contrast dimming and a node scaling several displays aren't confirmed on hardware yet |
+| Screen sleep | 🟨 Off or dimmed (with an optional sleepy face) after a set time at rest; wakes on printer activity, a short press of BOOT, or a touch on the Waveshare Touch 1.28. Dim sleep runs on hardware; the touch and BOOT wake aren't confirmed on hardware yet, and touch wake on the 1.69 isn't wired up |
 | Klipper GCODE macro integration | ⚠️ Partial — `DISPLAY_FACE` switches group/set, `node=` targets one node; alerts not yet |
 | Presets (night mode, schedules) | ⚠️ Partial — editable in the Web UI, not yet applied to nodes ([#2](https://github.com/luke-kearney/klippyface/issues/2)) |
 | .NET 10 companion server with SQLite | ✅ Done — full CRUD API + per-node config export |

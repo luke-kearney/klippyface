@@ -23,6 +23,12 @@ public class Node
     /// <summary>Seconds without a trigger or command before the screens sleep while the printer rests; 0 = never.</summary>
     public int SleepAfterSeconds { get; set; } = 300;
 
+    /// <summary>What the screens do when they sleep: "off", or "dim" to <see cref="SleepBrightness"/>.</summary>
+    public string SleepMode { get; set; } = SleepModes.Off;
+
+    /// <summary>Brightness a sleeping screen dims to when <see cref="SleepMode"/> is "dim", 1-100 %.</summary>
+    public int SleepBrightness { get; set; } = 5;
+
     /// <summary>Brightness of every screen on the node, 0-100 %; each display's own brightness scales within it.</summary>
     public int Brightness { get; set; } = 100;
 
@@ -53,4 +59,12 @@ public enum NodeStatus
 {
     [JsonStringEnumMemberName("accepted")] Accepted,
     [JsonStringEnumMemberName("pending")] Pending,
+}
+
+public static class SleepModes
+{
+    public const string Off = "off";
+    public const string Dim = "dim";
+
+    public static bool IsValid(string mode) => mode is Off or Dim;
 }

@@ -3363,7 +3363,8 @@
     "state:error": "error",
     "state:complete": "complete",
     "state:busy": "busy",
-    "state:cancelled": "cancelled"
+    "state:cancelled": "cancelled",
+    "screen:sleep": "sleep"
   },
   "default_group": "idle",
   "profiles": {
@@ -3377,7 +3378,8 @@
         "state:error": "error_tft320x240",
         "state:complete": "complete_tft320x240",
         "state:busy": "busy_tft320x240",
-        "state:cancelled": "cancelled_tft320x240"
+        "state:cancelled": "cancelled_tft320x240",
+        "screen:sleep": "sleep_tft320x240"
       },
       "default_group": "idle_tft320x240"
     },
@@ -3391,7 +3393,8 @@
         "state:error": "error_tft240x320",
         "state:complete": "complete_tft240x320",
         "state:busy": "busy_tft240x320",
-        "state:cancelled": "cancelled_tft240x320"
+        "state:cancelled": "cancelled_tft240x320",
+        "screen:sleep": "sleep_tft240x320"
       },
       "default_group": "idle_tft240x320"
     },
@@ -3405,7 +3408,8 @@
         "state:error": "error_tft240x280",
         "state:complete": "complete_tft240x280",
         "state:busy": "busy_tft240x280",
-        "state:cancelled": "cancelled_tft240x280"
+        "state:cancelled": "cancelled_tft240x280",
+        "screen:sleep": "sleep_tft240x280"
       },
       "default_group": "idle_tft240x280"
     },
@@ -3419,7 +3423,8 @@
         "state:error": "error_round240",
         "state:complete": "complete_round240",
         "state:busy": "busy_round240",
-        "state:cancelled": "cancelled_round240"
+        "state:cancelled": "cancelled_round240",
+        "screen:sleep": "sleep_round240"
       },
       "default_group": "idle_round240"
     }

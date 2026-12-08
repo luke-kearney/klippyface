@@ -28,6 +28,8 @@ bool ConfigDeserializer::deserialize(char* json, NodeConfig& outConfig) {
     outConfig.node_id = nodeObj["id"] | "";
     outConfig.friendly_name = nodeObj["friendly_name"] | "";
     outConfig.sleep_after_s = nodeObj["sleep_after_s"] | 300;
+    outConfig.sleep_dim = String(nodeObj["sleep_mode"] | "off") == "dim";
+    outConfig.sleep_brightness = constrain(nodeObj["sleep_brightness"] | 5, 1, 100);
 
     // Parse displays
     JsonArray displays = nodeObj["displays"];

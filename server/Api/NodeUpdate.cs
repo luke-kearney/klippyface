@@ -1,7 +1,8 @@
 namespace Klippyface.Server.Api;
 
-/// <summary>Body for PUT /api/nodes/{id}. A missing SleepAfterSeconds or Brightness leaves it unchanged.</summary>
-public record NodeUpdate(string FriendlyName, string Description, int? SleepAfterSeconds, int? Brightness = null)
+/// <summary>Body for PUT /api/nodes/{id}. Everything after Description is left unchanged when missing.</summary>
+public record NodeUpdate(string FriendlyName, string Description, int? SleepAfterSeconds, int? Brightness = null,
+    string? SleepMode = null, int? SleepBrightness = null)
 {
     public const int MaxSleepAfterSeconds = 86400;
 }

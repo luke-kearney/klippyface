@@ -169,19 +169,35 @@ function NodeDetailsCard({ node }: { node: Node }) {
   const [name, setName] = useState(node.friendlyName)
   const [description, setDescription] = useState(node.description)
   const [sleepAfter, setSleepAfter] = useState(node.sleepAfterSeconds)
+  const [sleepMode, setSleepMode] = useState(node.sleepMode)
+  const [sleepBrightness, setSleepBrightness] = useState(node.sleepBrightness)
   useEffect(() => {
     setName(node.friendlyName)
     setDescription(node.description)
     setSleepAfter(node.sleepAfterSeconds)
-  }, [node.friendlyName, node.description, node.sleepAfterSeconds])
-  const dirty = name !== node.friendlyName || description !== node.description || sleepAfter !== node.sleepAfterSeconds
+    setSleepMode(node.sleepMode)
+    setSleepBrightness(node.sleepBrightness)
+  }, [node.friendlyName, node.description, node.sleepAfterSeconds, node.sleepMode, node.sleepBrightness])
+  const dirty =
+    name !== node.friendlyName ||
+    description !== node.description ||
+    sleepAfter !== node.sleepAfterSeconds ||
+    sleepMode !== node.sleepMode ||
+    sleepBrightness !== node.sleepBrightness
   // Keep a value set outside these choices (e.g. through the API) selectable
   const sleepOptions = SLEEP_OPTIONS.some((o) => o.value === node.sleepAfterSeconds)
     ? SLEEP_OPTIONS
     : [...SLEEP_OPTIONS, { value: node.sleepAfterSeconds, label: sleepLabel(node.sleepAfterSeconds) }]
 
   const save = useApiMutation(
-    () => api.updateNode(node.id, { friendlyName: name.trim(), description, sleepAfterSeconds: sleepAfter }), {
+    () =>
+      api.updateNode(node.id, {
+        friendlyName: name.trim(),
+        description,
+        sleepAfterSeconds: sleepAfter,
+        sleepMode,
+        sleepBrightness,
+      }), {
     invalidate: [keys.nodes],
     success: 'Saved',
   })
@@ -212,7 +228,7 @@ function NodeDetailsCard({ node }: { node: Node }) {
           <Field label="Description">
             <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
           </Field>
-          <Field label="Screen sleep" hint="Turns the screens off after this long without a state change while the printer is idle or finished. They stay on while printing, paused, heating, busy or in error.">
+          <Field label="Screen sleep" hint="The screens sleep after this long without a state change while the printer is idle or finished. They stay on while printing, paused, heating, busy or in error. A touch (on touch boards) or a short press of BOOT wakes them.">
             <Select value={String(sleepAfter)} onValueChange={(v) => setSleepAfter(Number(v))}>
               <SelectTrigger className="w-full">
                 <SelectValue />
@@ -226,6 +242,39 @@ function NodeDetailsCard({ node }: { node: Node }) {
               </SelectContent>
             </Select>
           </Field>
+          {sleepAfter !== 0 && (
+            <Field
+              label="When asleep"
+              hint={
+                sleepMode === 'dim'
+                  ? 'Dimmed screens keep drawing, and show the group on a display\'s "Asleep" trigger if it has one. Prefer Screen off on OLEDs: they barely dim and a still image can burn in.'
+                  : undefined
+              }
+            >
+              <Select value={sleepMode} onValueChange={(v) => setSleepMode(v as Node['sleepMode'])}>
+                <SelectTrigger className="w-full" aria-label="When asleep">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="off">Screen off</SelectItem>
+                  <SelectItem value="dim">Dim the screen</SelectItem>
+                </SelectContent>
+              </Select>
+              {sleepMode === 'dim' && (
+                <div className="flex h-9 items-center gap-3">
+                  <Slider
+                    aria-label="Brightness while asleep"
+                    min={1}
+                    max={30}
+                    step={1}
+                    value={[Math.min(sleepBrightness, 30)]}
+                    onValueChange={([v]) => setSleepBrightness(v)}
+                  />
+                  <span className="shrink-0 font-mono text-sm">{sleepBrightness}%</span>
+                </div>
+              )}
+            </Field>
+          )}
           <Field
             label="Brightness"
             hint={
@@ -245,7 +294,7 @@ function NodeDetailsCard({ node }: { node: Node }) {
   )
 }
 
-/** Printer states the server works out (klippyface.state), in the order a print goes through them. */
+/** Printer states the server works out (klippyface.state), in the order a print goes through them, then the node's own. */
 const TRIGGERS: { key: string; label: string; dot: string }[] = [
   { key: 'state:idle', label: 'Idle', dot: 'bg-state-idle' },
   { key: 'state:busy', label: 'Busy (homing, macros)', dot: 'bg-state-busy' },
@@ -255,6 +304,8 @@ const TRIGGERS: { key: string; label: string; dot: string }[] = [
   { key: 'state:complete', label: 'Complete', dot: 'bg-state-complete' },
   { key: 'state:cancelled', label: 'Cancelled', dot: 'bg-state-cancelled' },
   { key: 'state:error', label: 'Error', dot: 'bg-state-error' },
+  // Fired by the node itself when its screens sleep in "dim" mode
+  { key: 'screen:sleep', label: 'Asleep (dimmed)', dot: 'bg-muted-foreground' },
 ]
 const NONE = '__none__'
 
@@ -440,7 +491,11 @@ function DisplayCard({ node, display, assignment }: { node: Node; display: NodeD
                     <span className={cn('size-2 shrink-0 rounded-full', t.dot)} />
                     {t.label}
                   </span>
-                  {groupSelect(triggers[t.key] ?? '', (v) => setTriggers((p) => ({ ...p, [t.key]: v })), 'Use default')}
+                  {groupSelect(
+                    triggers[t.key] ?? '',
+                    (v) => setTriggers((p) => ({ ...p, [t.key]: v })),
+                    t.key === 'screen:sleep' ? 'Keep current face' : 'Use default',
+                  )}
                 </div>
               ))}
             </div>
