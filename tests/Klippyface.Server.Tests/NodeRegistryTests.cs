@@ -198,6 +198,7 @@ public class NodeRegistryTests : IAsyncLifetime
     [InlineData("esp32s3-ws-lcd128", "esp32s3-ws-lcd128")]
     [InlineData("esp32s3-ws-touch-lcd128", "esp32s3-ws-touch-lcd128")]
     [InlineData("esp32dev", null)] // OLED or parallel TFT: the user picks
+    [InlineData("esp32c3", null)] // OLED or round TFT: the user picks
     [InlineData("", null)]
     public void Default_preset_only_for_boards_with_one_display(string board, string? expected) =>
         Assert.Equal(expected, BoardPresets.DefaultFor(board)?.Id);

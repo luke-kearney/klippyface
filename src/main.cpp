@@ -308,7 +308,7 @@ void setup() {
         serverClientTask, "serverClientTask", 6144, nullptr, 6, &serverClientTaskHandle, 0);
 
     xTaskCreatePinnedToCore(
-        displayTask, "displayTask", 8192, nullptr, 10, &displayTaskHandle, 1);
+        displayTask, "displayTask", 8192, nullptr, 10, &displayTaskHandle, portNUM_PROCESSORS - 1);
 }
 
 // -------------------------------------------------------------------

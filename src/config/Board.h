@@ -47,6 +47,19 @@ static const int8_t POWER_HOLD_PIN = -1;
 static const int8_t TOUCH_INT_PIN = 5;
 static const int8_t TOUCH_RST_PIN = 13;
 
+#elif defined(KLIPPYFACE_BOARD_ESP32C3)
+// Generic ESP32-C3 board (SuperMini, DevKitM-1...): SPI on the C3's default
+// FSPI pins, I2C on 8/9 is avoided because GPIO9 is the BOOT button
+static const char* const BOARD_NAME = "esp32c3";
+static const int8_t DEFAULT_I2C_SDA = 5;
+static const int8_t DEFAULT_I2C_SCL = 6;
+static const int8_t DEFAULT_SPI_MOSI = 7;
+static const int8_t DEFAULT_SPI_MISO = 2;
+static const int8_t DEFAULT_SPI_SCLK = 4;
+static const int8_t POWER_HOLD_PIN = -1;
+static const int8_t TOUCH_INT_PIN = -1;
+static const int8_t TOUCH_RST_PIN = -1;
+
 #else
 // Classic ESP32 dev board (VSPI and the Arduino default I2C pins)
 static const char* const BOARD_NAME = "esp32dev";
@@ -60,7 +73,11 @@ static const int8_t TOUCH_INT_PIN = -1;
 static const int8_t TOUCH_RST_PIN = -1;
 #endif
 
-// BOOT button on every supported board (factory reset on 3 s hold)
+// BOOT button (factory reset on 3 s hold): GPIO9 on the ESP32-C3, GPIO0 elsewhere
+#if CONFIG_IDF_TARGET_ESP32C3
+static const int8_t BOOT_BUTTON_PIN = 9;
+#else
 static const int8_t BOOT_BUTTON_PIN = 0;
+#endif
 
 #endif
