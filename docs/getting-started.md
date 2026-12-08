@@ -42,7 +42,7 @@ If Moonraker refuses the connection, add the server computer's IP to `trusted_cl
 ## 3. Flash the display and connect it to WiFi
 
 1. Plug the board in over USB and open the **[Klippyface Flasher](https://luke-kearney.github.io/klippyface/)** in Chrome or Edge on a desktop or laptop
-2. Pick your board, click **Install**, choose the board's serial port, and choose **erase** when asked
+2. Pick your board, click **Install**, choose the board's serial port, and choose **erase** when asked. There are two round 1.28" boards that look alike and need different firmware: pick the one with "Touch" in its name only if that's the board you bought. The wrong one leaves the screen black after accepting
 3. When it's done, the flasher offers to connect the board to WiFi: pick your network, enter its password, and wait for it to connect
 
 The board then finds the server on its own. Go to step 5.
