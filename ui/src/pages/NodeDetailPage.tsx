@@ -257,7 +257,7 @@ function DisplayCard({ node, display, assignment }: { node: Node; display: NodeD
 
   const groupSelect = (value: string, onChange: (v: string) => void, placeholder: string) => (
     <Select value={value || NONE} onValueChange={(v) => onChange(v === NONE ? '' : v)}>
-      <SelectTrigger className="w-full">
+      <SelectTrigger className="w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -313,22 +313,23 @@ function DisplayCard({ node, display, assignment }: { node: Node; display: NodeD
           </ConfirmDelete>
         </div>
       </CardHeader>
-      <CardContent className="grid gap-6 md:grid-cols-[1fr_260px]">
-        <div className="grid gap-4">
+      <CardContent className="grid gap-6 md:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="grid min-w-0 gap-4">
           <Field label="Default animation" hint="Shown at start-up, and for any printer state below without a group of its own.">
             {groupSelect(defaultGroup, setDefaultGroup, 'None')}
           </Field>
-          <div className="grid gap-2">
+          <div className="@container grid gap-2">
             <span className="text-sm font-medium">Printer state triggers</span>
-            <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+            {/* Two columns only when this card column is wide enough, whatever the viewport */}
+            <div className="grid gap-x-6 gap-y-2 @3xl:grid-cols-2">
               {TRIGGERS.map((t) => (
                 <div
                   key={t.key}
-                  className="grid grid-cols-[84px_1fr] items-center gap-2"
+                  className="grid grid-cols-[10.5rem_minmax(0,1fr)] items-center gap-2"
                   onMouseEnter={() => triggers[t.key] && setPreviewGroup(triggers[t.key])}
                   onMouseLeave={() => setPreviewGroup(null)}
                 >
-                  <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span className="flex items-center gap-2 text-sm whitespace-nowrap text-muted-foreground">
                     <span className={cn('size-2 shrink-0 rounded-full', t.dot)} />
                     {t.label}
                   </span>
