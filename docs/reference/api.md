@@ -33,13 +33,14 @@ The server's one connection to Moonraker (Web UI **Printer** page).
 | POST | `/api/nodes/{id}/accept` | Accept a pending node: `{ friendly_name?, preset_id? }`. `preset_id` adds a display from that board preset, `""` adds none, leaving it out adds the preset for the node's board when it has exactly one. Sends the node `refresh_config` straight away. `409` if already accepted |
 | DELETE | `/api/nodes/pending` | Remove every pending node: `{ removed }`. Boards still on reconnect and come back as pending |
 | GET | `/api/nodes/{id}` | Get node + displays + assignments |
-| PUT | `/api/nodes/{id}` | Update node: `{ friendly_name, description, sleep_after_seconds? }`. `sleep_after_seconds` is 0 (never) to 86400; leaving it out keeps it, changing it pushes a new config |
+| PUT | `/api/nodes/{id}` | Update node: `{ friendly_name, description, sleep_after_seconds?, brightness? }`. `sleep_after_seconds` is 0 (never) to 86400; `brightness` is 0 to 100 % and dims every screen on the node. Leaving either out keeps it, changing it pushes a new config |
 | DELETE | `/api/nodes/{id}` | Delete node + displays + assignments and close its WebSocket. Also how a pending node is rejected; a board still on reconnects and comes back as pending |
 | GET | `/api/ws/node/{mac}` | **WebSocket** — persistent channel for online tracking, heartbeat, config push and relayed printer state |
 | GET | `/api/nodes/{id}/displays` | List displays on node |
 | POST | `/api/nodes/{id}/displays` | Add display to node (gets a default assignment mapping each printer state to the starter group sized for it; a sized pack is imported on demand) |
 | POST | `/api/nodes/{id}/displays/{did}/starter-faces` | Point the display at the starter faces sized for it (importing them if needed): replaces default group and triggers, keeps the active preset, refreshes the node |
-| PUT | `/api/nodes/{id}/displays/{did}` | Update display config |
+| PUT | `/api/nodes/{id}/displays/{did}` | Update display config. Leaves `brightness` alone |
+| PUT | `/api/nodes/{id}/displays/{did}/brightness` | Set the display's own brightness: `{ brightness }`, 0 to 100 %, as a share of the node's (node 50, display 50 → 25 on screen). Ignored while it is the node's only display, which follows the node's brightness. Pushes a new config |
 | DELETE | `/api/nodes/{id}/displays/{did}` | Remove display |
 | GET | `/api/nodes/{id}/displays/{did}/assignment` | Get a display's assignment |
 | PUT | `/api/nodes/{id}/displays/{did}/assignment` | Set assignment (triggers + default group) |
@@ -123,14 +124,14 @@ GET /api/config/node?mac=AA:BB:CC:DD:EE:01
         "label": "Front Face",
         "driver_type": "sh1106",
         "bus": { "type": "i2c", "address": "0x3C", "sda": 21, "scl": 22 },
-        "width": 128, "height": 64, "rotation": 0
+        "width": 128, "height": 64, "rotation": 0, "brightness": 100
       },
       {
         "id": "info_oled",
         "label": "Info Panel",
         "driver_type": "sh1106",
         "bus": { "type": "i2c", "address": "0x3D", "sda": 21, "scl": 22 },
-        "width": 128, "height": 64, "rotation": 0
+        "width": 128, "height": 64, "rotation": 0, "brightness": 50
       }
     ],
     "assignments": [

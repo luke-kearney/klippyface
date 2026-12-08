@@ -11,6 +11,12 @@ static const char* TAG = "GFX";
 
 // Heap left free after a full-frame canvas when it has to come from internal RAM
 static const size_t CANVAS_HEAP_MARGIN = 48 * 1024;
+
+// Backlight dimming: one LEDC channel per panel with a backlight pin
+static const uint32_t BL_PWM_HZ = 5000;
+static const uint8_t  BL_PWM_BITS = 10;
+static const int8_t   BL_PWM_CHANNELS = 8;
+static uint8_t s_blChannelsUsed = 0;
 // Target size of one band when a full frame doesn't fit
 static const size_t BAND_BYTES = 16 * 1024;
 
@@ -52,6 +58,9 @@ GfxDriver::GfxDriver(Panel panel, int16_t width, int16_t height, const JsonObjec
     , _height(height)
     , _rotation(rotation)
     , _blPin(-1)
+    , _blChannel(-1)
+    , _brightness(100)
+    , _asleep(false)
     // IPS is the norm for the SPI panels we support; the HX8347D shields are TN
     , _ips(panel != Panel::Hx8347)
     , _busType(panel == Panel::Hx8347 ? "parallel8" : "spi")
@@ -101,6 +110,10 @@ GfxDriver::GfxDriver(Panel panel, int16_t width, int16_t height, const JsonObjec
 }
 
 GfxDriver::~GfxDriver() {
+    if (_blChannel >= 0) {
+        ledcDetachPin(_blPin);
+        s_blChannelsUsed &= ~(1 << _blChannel);
+    }
     delete _canvas;
     delete _tft;
     delete _bus;
@@ -194,8 +207,18 @@ bool GfxDriver::init() {
     _tft->fillScreen(0);
 
     if (_blPin >= 0) {
-        pinMode(_blPin, OUTPUT);
-        digitalWrite(_blPin, HIGH);
+        for (int8_t ch = 0; ch < BL_PWM_CHANNELS && _blChannel < 0; ch++) {
+            if (!(s_blChannelsUsed & (1 << ch))) _blChannel = ch;
+        }
+        if (_blChannel >= 0) {
+            s_blChannelsUsed |= 1 << _blChannel;
+            ledcSetup(_blChannel, BL_PWM_HZ, BL_PWM_BITS);
+            ledcAttachPin(_blPin, _blChannel);
+        } else {
+            Serial.printf("[%s] No PWM channel left for the backlight — on/off only\n", TAG);
+            pinMode(_blPin, OUTPUT);
+        }
+        writeBacklight();
     }
 
     Serial.printf("[%s] %s initialized, %dx%d, rotation %d, bus %s%s\n",
@@ -207,17 +230,33 @@ bool GfxDriver::init() {
 void GfxDriver::powerSave(bool enable) {
     if (!_tft) return;
 
+    _asleep = enable;
     if (enable) {
         _tft->displayOff();
-        if (_blPin >= 0) {
-            digitalWrite(_blPin, LOW);
-        }
     } else {
         _tft->displayOn();
-        if (_blPin >= 0) {
-            digitalWrite(_blPin, HIGH);
-        }
     }
+    writeBacklight();
+}
+
+void GfxDriver::setBrightness(uint8_t percent) {
+    _brightness = percent > 100 ? 100 : percent;
+    if (_tft) writeBacklight();
+}
+
+// Backlight duty follows the brightness linearly; off while asleep.
+void GfxDriver::writeBacklight() {
+    if (_blPin < 0) return;
+
+    uint8_t percent = _asleep ? 0 : _brightness;
+    if (_blChannel < 0) {
+        digitalWrite(_blPin, percent > 0 ? HIGH : LOW);
+        return;
+    }
+    uint32_t maxDuty = (1 << BL_PWM_BITS) - 1;
+    uint32_t duty = maxDuty * percent / 100;
+    if (percent > 0 && duty == 0) duty = 1;
+    ledcWrite(_blChannel, duty);
 }
 
 int16_t GfxDriver::width() const {

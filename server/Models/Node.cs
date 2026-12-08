@@ -23,6 +23,9 @@ public class Node
     /// <summary>Seconds without a trigger or command before the screens sleep while the printer rests; 0 = never.</summary>
     public int SleepAfterSeconds { get; set; } = 300;
 
+    /// <summary>Brightness of every screen on the node, 0-100 %; each display's own brightness scales within it.</summary>
+    public int Brightness { get; set; } = 100;
+
     /// <summary>
     /// Chip temperature in °C from the node's last heartbeat; null while offline or on
     /// chips without a usable sensor. Live only, not stored: filled in by the node API.

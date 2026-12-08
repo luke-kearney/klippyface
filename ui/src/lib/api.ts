@@ -56,7 +56,7 @@ const put = <T>(p: string, b: unknown) => request<T>('PUT', p, b)
 const del = (p: string) => request<null>('DELETE', p)
 
 export type NodeInput = Pick<Node, 'macAddress' | 'friendlyName' | 'description'>
-export type DisplayInput = Omit<NodeDisplay, 'id' | 'nodeId'>
+export type DisplayInput = Omit<NodeDisplay, 'id' | 'nodeId' | 'brightness'>
 export type AssignmentInput = Pick<Assignment, 'defaultGroup' | 'triggersJson'> & { activePreset?: string | null }
 export type SetInput = Pick<Set, 'label' | 'description' | 'loopCount' | 'frameTime' | 'sortOrder'>
 export type FrameInput = Pick<Frame, 'durationMs' | 'bgColor' | 'sortOrder'>
@@ -83,7 +83,11 @@ export const api = {
   getNodes: () => get<Node[]>('/api/nodes'),
   getNode: (id: string) => get<Node>(`/api/nodes/${id}`),
   createNode: (d: NodeInput) => post<Node>('/api/nodes', d),
-  updateNode: (id: string, d: Pick<Node, 'friendlyName' | 'description' | 'sleepAfterSeconds'>) => put<Node>(`/api/nodes/${id}`, d),
+  /** `sleepAfterSeconds` and `brightness` are left as they are when omitted. */
+  updateNode: (
+    id: string,
+    d: Pick<Node, 'friendlyName' | 'description'> & Partial<Pick<Node, 'sleepAfterSeconds' | 'brightness'>>,
+  ) => put<Node>(`/api/nodes/${id}`, d),
   /** Rejecting a pending node is deleting it; if it's still on, it comes back as pending. */
   deleteNode: (id: string) => del(`/api/nodes/${id}`),
   /** `presetId`: a board preset to add as its display, '' for none, omitted for the board's only preset. */
@@ -97,6 +101,8 @@ export const api = {
   createDisplay: (nodeId: string, d: DisplayInput) => post<NodeDisplay>(`/api/nodes/${nodeId}/displays`, d),
   updateDisplay: (nodeId: string, id: string, d: DisplayInput) =>
     put<NodeDisplay>(`/api/nodes/${nodeId}/displays/${id}`, d),
+  setDisplayBrightness: (nodeId: string, id: string, brightness: number) =>
+    put<NodeDisplay>(`/api/nodes/${nodeId}/displays/${id}/brightness`, { brightness }),
   deleteDisplay: (nodeId: string, id: string) => del(`/api/nodes/${nodeId}/displays/${id}`),
 
   // Assignments

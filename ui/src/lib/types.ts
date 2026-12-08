@@ -18,6 +18,8 @@ export interface Node {
   firmwareVersion: string
   /** Seconds without a trigger or command before the screens sleep while the printer rests; 0 = never. */
   sleepAfterSeconds: number
+  /** Brightness of every screen on the node, 0-100 %; each display's own brightness scales within it. */
+  brightness: number
   isOnline: boolean
   /** Chip temperature in °C from the last heartbeat; null while offline or on boards without a usable sensor. */
   chipTemperature: number | null
@@ -66,6 +68,8 @@ export interface NodeDisplay {
   height: number
   rotation: number
   sortOrder: number
+  /** 0-100 %, as a share of the node's brightness. Ignored while it's the node's only display. */
+  brightness: number
 }
 
 export interface Assignment {

@@ -153,6 +153,7 @@ struct DisplaySlotConfig {
     int16_t                         width       = 128;
     int16_t                         height      = 64;
     uint8_t                         rotation    = 0;
+    uint8_t                         brightness  = 100;  // percent, already scaled by the node's
     String                          default_group;
     std::map<String, String>        triggers;   // "state:printing" → "printing_faces"
 };

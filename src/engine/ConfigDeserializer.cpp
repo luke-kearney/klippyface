@@ -117,6 +117,7 @@ void ConfigDeserializer::parseDisplay(JsonObject& dispJson, DisplaySlotConfig& o
     outSlot.width = dispJson["width"] | 128;
     outSlot.height = dispJson["height"] | 64;
     outSlot.rotation = dispJson["rotation"] | 0;
+    outSlot.brightness = constrain(dispJson["brightness"] | 100, 0, 100);
 
     JsonObject busJson = dispJson["bus"];
     if (!busJson.isNull()) {

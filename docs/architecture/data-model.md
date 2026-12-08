@@ -34,6 +34,7 @@ CREATE TABLE nodes (
     board               TEXT NOT NULL DEFAULT '',        -- firmware build env from hello, e.g. esp32s3-ws-lcd169
     firmware_version    TEXT NOT NULL DEFAULT '',        -- fw_version from hello
     sleep_after_seconds INTEGER NOT NULL DEFAULT 300,    -- screen sleep while the printer rests; 0 = never
+    brightness      INTEGER NOT NULL DEFAULT 100,        -- % for every screen on the node
     created_at          TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -52,7 +53,8 @@ CREATE TABLE node_displays (
     width           INTEGER NOT NULL DEFAULT 128,
     height          INTEGER NOT NULL DEFAULT 64,
     rotation        INTEGER NOT NULL DEFAULT 0,
-    sort_order      INTEGER NOT NULL DEFAULT 0
+    sort_order      INTEGER NOT NULL DEFAULT 0,
+    brightness      INTEGER NOT NULL DEFAULT 100          -- % of the node's brightness
 );
 ```
 
