@@ -16,7 +16,7 @@ static const int8_t DEFAULT_SPI_MISO = -1;
 static const int8_t DEFAULT_SPI_SCLK = 6;
 // SYS_EN: must be held high or the board powers off on battery once PWR is released
 static const int8_t POWER_HOLD_PIN = 41;
-// Touch pins not confirmed for this board yet, so touch does nothing
+// Touch pins not confirmed for this board yet, so touch does nothing (#61)
 static const int8_t TOUCH_INT_PIN = -1;
 static const int8_t TOUCH_RST_PIN = -1;
 
