@@ -71,6 +71,12 @@ void ServerClient::tick() {
 
     if (_connected) _lastOnline = millis();
 
+    if (!_chipReadOnce || millis() - _lastChipRead > CHIP_TEMP_INTERVAL) {
+        readChipTemperature();
+        _lastChipRead = millis();
+        _chipReadOnce = true;
+    }
+
     if (_connected && millis() - _lastHeartbeat > HEARTBEAT_INTERVAL) {
         sendHeartbeat();
         _lastHeartbeat = millis();
@@ -157,10 +163,30 @@ void ServerClient::sendHeartbeat() {
     doc["uptime_s"] = millis() / 1000;
     doc["rssi"] = WiFi.RSSI();
     doc["display_count"] = 2;
+    // null: this chip has no usable sensor. Left out while a supported chip has no reading
+    if (!CHIP_TEMP_SUPPORTED) {
+        doc["chip_temp_c"] = nullptr;
+    } else if (!isnan(_chipTemperature)) {
+        doc["chip_temp_c"] = roundf(_chipTemperature * 10.0f) / 10.0f;
+    }
 
     String output;
     serializeJson(doc, output);
     _ws.sendTXT(output);
+}
+
+void ServerClient::readChipTemperature() {
+    _chipTemperature = CHIP_TEMP_SUPPORTED ? temperatureRead() : NAN;
+    if (!_chipReadOnce) {
+        if (!CHIP_TEMP_SUPPORTED) {
+            Serial.printf("[%s] Chip temperature: not supported on this chip\n", TAG);
+        } else if (isnan(_chipTemperature)) {
+            Serial.printf("[%s] Chip temperature: no reading\n", TAG);
+        } else {
+            Serial.printf("[%s] Chip temperature: %.1f°C\n", TAG, _chipTemperature);
+        }
+    }
+    if (_display) _display->setChipTemperature(_chipTemperature);
 }
 
 void ServerClient::handleTextMessage(uint8_t* payload, size_t length) {

@@ -429,6 +429,38 @@ This is the consolidated, append-only record of significant design decisions. En
 
 ---
 
+## 2026-10-16: Active-tool nozzle keys; the editor's data keys come from the server
+
+**Context:** Faces could only show `extruder.*`, and the editor offered a fixed list with no other tools (#22). On a toolchanger or IDEX the useful number is the tool in use.
+
+**Decision:** The server derives `klippyface.nozzle.temperature`/`.target` and `klippyface.tool` from `toolhead.extruder`, beside its other `klippyface.*` keys; the firmware formats them by key ending, so it needs no change. The editor's key list comes from `GET /api/moonraker/data-keys`, which adds `extruderN.*` per tool only when Moonraker reports more than one extruder. The starter faces use the nozzle key.
+
+**Consequences:** Existing libraries keep `extruder.temperature` (still valid; the starter pack only imports into an empty library). Multi-tool behaviour is tested against the fake Moonraker's `quad` profile, not on hardware.
+
+---
+
+## 2026-10-16: Loaded filament from Spoolman, through Moonraker
+
+**Context:** #23 asked for the loaded filament on the faces, with the data source undecided.
+
+**Decision:** Use Moonraker's `[spoolman]` integration over the existing Moonraker connection: the active spool id from `server.spoolman.get_spool_id`, details through `server.spoolman.proxy`. The server exposes them as `spool.*` keys (name, material, vendor, colour, remaining weight, id), re-read when the active spool changes and every 60 s. No separate Spoolman URL to configure.
+
+**Consequences:** Only Spoolman is supported for now; other filament trackers would need their own source. Remaining weight lags printing by up to a minute plus Moonraker's own reporting interval.
+
+Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` variable on each `T<n>` macro, read as `spool.tool<n>.*`. Other setups (Happy Hare, AFC) aren't read; that and the whole multi-tool path are tested against the fake Moonraker only, not hardware.
+
+---
+
+## 2026-10-16: Elements can take their colour from a data key
+
+**Context:** The filament colour (#23) is a value, but elements had only a fixed `color`, and data values draw as text.
+
+**Decision:** Any element can have a `color_key` (e.g. `spool.color`) whose `#RRGGBB` value colours it, with `color` as the fallback. Sprites are 1-bit masks drawn in their element's colour, so a spool sprite in the filament colour needs nothing else; the starter pack gains an `icon_spool` sprite. Monochrome panels ignore the key. The key is a separate field rather than a special `color` value, so older firmware just sees the fixed colour.
+
+**Consequences:** Needs new firmware to show; older firmware draws the fallback colour. A colour key is sent to the node like a bound data key.
+
+---
+
 ## 2026-11-16: The server advertises itself over mDNS
 
 **Context:** A node only finds the server through an address typed into the setup portal. A wrong address, an `https://` address, or a server that later gets a new IP from DHCP leaves the node with a black screen and nothing on it to say why (discussion #14, #46). Together with pending nodes, discovery means a new node needs only WiFi details.
@@ -471,3 +503,53 @@ This is the consolidated, append-only record of significant design decisions. En
 - **Node grouping** — assign the same content to multiple nodes at once
 - **Config versioning** — history of config changes, rollback support
 - **FQDN Moonraker host support** — extend captive portal to accept hostnames (not just IPs)
+
+## 2026-11-25: Nodes report their chip temperature; faces read it on the node
+
+**Context:** A user asked for each display's internal temperature (discussion #14, #58). Getting it into Klipper or Moonraker is split out (#59, #60).
+
+**Decision:** The firmware reads `temperatureRead()` every 30 s and sends it as `chip_temp_c` in the heartbeat; the server keeps the latest value on the live connection only, not in the database, and the node API shows it as `chip_temperature`. Faces bind `node.chip.temperature`, which the node fills in itself, like `moonraker.connected`, instead of the server relaying a per-node value through the shared printer state. The classic ESP32 sends `chip_temp_c: null` ("not supported", shown as such on the Nodes page) rather than a reading: its sensor is missing on most chips and `temperatureRead()` then returns a fixed 53.3 °C. A missing field means unknown (older firmware), so the two aren't confused.
+
+**Consequences:** No migration, and the value disappears when the node goes offline. On a face, the key shows the node's own chip, so one face shared by several nodes shows each node's value. The reading is the chip, not the air, and is rough; the docs and UI label it as chip temperature. Checked by server tests and firmware builds for all three boards only; neither the `--` on an `esp32dev` nor an S3 reading is verified on hardware yet.
+
+---
+
+## 2026-12-08: The Touch 1.28 board gets its own firmware build
+
+**Context:** The first round board tested on hardware (#29) was the Waveshare ESP32-S3-Touch-LCD-1.28, not the ESP32-S3-LCD-1.28 the `esp32s3-ws-lcd128` build and preset were written for. Chip, PSRAM and USB-UART are the same, but the panel's reset and backlight are on GPIO 14 and 2 instead of 12 and 40, so the screen stayed black until the pins were edited by hand. A second server preset alone would have fixed that, since the server's pins override the firmware's. It would not let the firmware draw before the server has answered (WiFi setup, waiting to be accepted, the boot splash in #26), which needs the panel pins in the firmware. Detecting the variant at boot by probing for the CST816S touch chip on I2C was considered: the chip doesn't answer while asleep, and there is no non-touch board here to check the negative case.
+
+**Decision:** A fourth env, `esp32s3-ws-touch-lcd128`, with its own `Board.h` block and board name, built and released like the others and offered in the flasher. The server has a preset per board name, so accepting a node still fills in the right display. Both round presets stay selectable for any node in the Web UI, which keeps a Touch board on the 0.8.0 `esp32s3-ws-lcd128` firmware usable.
+
+**Consequences:** One more binary per release and CI build, and the user has to pick the right round board in the flasher; the wrong one gives a black screen, fixed by picking the other preset or reflashing. `Board.h` still holds bus fallbacks only: the built-in default display (driver, pins, size) each Waveshare build needs for pre-config screens comes with #26. The Touch board's display is verified on hardware, first with these pins on the 0.8.0 `esp32s3-ws-lcd128` build and then on the new build; the touch panel and the non-touch board's pins are not.
+
+---
+
+## 2026-12-08: Brightness is node × display, worked out by the server
+
+**Context:** Screens could only be fully on or off. A node can drive more than one display, so brightness is wanted for the node as a whole and for each display within it.
+
+**Decision:** `nodes.brightness` and `node_displays.brightness`, both 0-100 %. The server multiplies them and sends one `brightness` per display in the node config (node 50, display 50 → 25), so the firmware only applies a number. A node's only display follows the node's value alone, and the Web UI disables that display's slider. The display's value has its own endpoint so saving the display dialog can't reset it. Firmware dims a `bl` pin by PWM and the SH1106 by contrast; a panel without a backlight pin (the HX8347D shield) can't dim.
+
+**Consequences:** Brightness is not part of what decides a driver rebuild, so a change doesn't blink the screen. It travels as a config push, limited to one per node per 5 s, so the sliders save on release rather than while dragging. Older firmware ignores the field. Presets' `dimBrightness` (#2) is still not applied; when it is, it should be a third factor in the same product.
+
+---
+
+## 2026-12-08: Dim sleep and wake by touch or button
+
+**Context:** Sleeping screens could only turn fully off, and only the printer or a macro could wake them. Two boards have a touch panel the firmware never used.
+
+**Decision:** `nodes.sleep_mode` (`off` or `dim`) and `nodes.sleep_brightness`. A dimmed screen keeps rendering and the node fires its own trigger, `screen:sleep`, so a sleepy face is an ordinary trigger mapping rather than a special case; the starter packs map theirs. Touch wake watches only the touch chip's interrupt pin, set per board in `Board.h`: no I2C driver, no coordinates, and no clash with a display wired to other I2C pins. A short press of BOOT wakes too, on every board; the 3 s hold stays a factory reset.
+
+**Consequences:** Touch is a wake signal only; gestures or buttons on screen would need a real touch driver. If a board's touch chip only raises its interrupt for gestures, taps won't wake it until the chip is configured over I2C. Existing displays don't get the `screen:sleep` mapping until it is picked on the node page or the starter faces are re-applied. Touch wake is set up for the Touch 1.28 only.
+
+---
+
+## 2026-12-08: Long data values scroll; filament used in metres and grams
+
+**Context:** A spool name ("High Speed Artic White") is wider than a 240 px panel at a readable size, and ran off the edge or wrapped. Klipper reports filament used only in millimetres.
+
+**Decision:** A `datavalue` wider than its line scrolls a window of whole characters through it, stepping every 300 ms, with no clipping needed from the driver. On a round panel the line is the chord inside the circle at the text's rows, less a margin. Only data values scroll: their length isn't known when the face is drawn, while fixed text is the author's to size, and keeps wrapping as before. The server adds `klippyface.print.used_length` (metres) and `klippyface.print.used_weight` (grams, from the active spool's diameter and density, which become `spool.diameter` / `spool.density`).
+
+**Consequences:** A frame with a scrolling value is redrawn about three times a second. The Web UI preview uses short sample values and doesn't scroll. Used weight follows the active spool, so on a multi-tool print it weighs everything as that spool's filament.
+
+---

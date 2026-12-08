@@ -18,12 +18,30 @@ export interface Node {
   firmwareVersion: string
   /** Seconds without a trigger or command before the screens sleep while the printer rests; 0 = never. */
   sleepAfterSeconds: number
+  /** What sleeping screens do: turn off, or dim to `sleepBrightness`. */
+  sleepMode: 'off' | 'dim'
+  /** Brightness a sleeping screen dims to, 1-100 %. */
+  sleepBrightness: number
+  /** Brightness of every screen on the node, 0-100 %; each display's own brightness scales within it. */
+  brightness: number
   isOnline: boolean
+  /** Chip temperature in °C from the last heartbeat; null while offline or on boards without a usable sensor. */
+  chipTemperature: number | null
+  /** False when the node reports its chip has no usable temperature sensor (classic ESP32); null when unknown. */
+  chipTemperatureSupported: boolean | null
   displays?: NodeDisplay[]
   assignments?: Assignment[]
 }
 
 export type NodeStatus = 'accepted' | 'pending'
+
+/** A data key the editor offers for this printer (GET /api/moonraker/data-keys). */
+export interface DataKey {
+  key: string
+  label: string
+  /** Heading it's listed under, e.g. 'Nozzle', 'Tools'. */
+  group: string
+}
 
 /** A known board + display combination, served by the server. */
 export interface BoardPreset {
@@ -54,6 +72,8 @@ export interface NodeDisplay {
   height: number
   rotation: number
   sortOrder: number
+  /** 0-100 %, as a share of the node's brightness. Ignored while it's the node's only display. */
+  brightness: number
 }
 
 export interface Assignment {
@@ -109,6 +129,8 @@ export interface FrameElement {
   value: string
   label: string
   color: string
+  /** Data key whose '#RRGGBB' value colours the element instead, e.g. 'spool.color'; '' = always `color`. */
+  colorKey?: string
   x: number
   y: number
   /** Font scale for text/data values, pixel scale for sprites (1–8). */

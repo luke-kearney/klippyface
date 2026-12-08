@@ -28,6 +28,8 @@ bool ConfigDeserializer::deserialize(char* json, NodeConfig& outConfig) {
     outConfig.node_id = nodeObj["id"] | "";
     outConfig.friendly_name = nodeObj["friendly_name"] | "";
     outConfig.sleep_after_s = nodeObj["sleep_after_s"] | 300;
+    outConfig.sleep_dim = String(nodeObj["sleep_mode"] | "off") == "dim";
+    outConfig.sleep_brightness = constrain(nodeObj["sleep_brightness"] | 5, 1, 100);
 
     // Parse displays
     JsonArray displays = nodeObj["displays"];
@@ -117,6 +119,7 @@ void ConfigDeserializer::parseDisplay(JsonObject& dispJson, DisplaySlotConfig& o
     outSlot.width = dispJson["width"] | 128;
     outSlot.height = dispJson["height"] | 64;
     outSlot.rotation = dispJson["rotation"] | 0;
+    outSlot.brightness = constrain(dispJson["brightness"] | 100, 0, 100);
 
     JsonObject busJson = dispJson["bus"];
     if (!busJson.isNull()) {
@@ -234,6 +237,7 @@ void ConfigDeserializer::parseElement(JsonObject& elJson, FrameElement& outEl) {
     } else {
         outEl.color = 0xFFFFFF;
     }
+    outEl.colorKey = elJson["color_key"] | "";
 }
 
 void ConfigDeserializer::parseSprite(JsonObject& spriteJson, SpriteInfo& outSprite, const String& spriteId) {

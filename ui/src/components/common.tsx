@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { cn } from '@/lib/utils'
+import type { Node } from '@/lib/types'
 
 export function StatusDot({ online, className }: { online: boolean; className?: string }) {
   return (
@@ -151,6 +152,18 @@ export function relativeTime(iso: string | null | undefined): string {
   if (s < 3600) return `${Math.floor(s / 60)}m ago`
   if (s < 86400) return `${Math.floor(s / 3600)}h ago`
   return parseServerDate(iso).toLocaleDateString()
+}
+
+/**
+ * A node's chip temperature for the Nodes pages: whole degrees like the firmware
+ * shows it, "not supported" for chips without a usable sensor, nothing when unknown.
+ */
+export function ChipTemp({ node }: { node: Pick<Node, 'chipTemperature' | 'chipTemperatureSupported'> }) {
+  if (node.chipTemperature != null)
+    return <span title="The board's chip, not the air around it">chip {Math.round(node.chipTemperature)}°C</span>
+  if (node.chipTemperatureSupported === false)
+    return <span title="This chip has no usable temperature sensor">chip temp not supported</span>
+  return null
 }
 
 /** Server timestamps are UTC but EF/SQLite drops the zone suffix. */

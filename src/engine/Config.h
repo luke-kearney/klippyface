@@ -24,6 +24,7 @@ struct FrameElement {
     String      value;       // text content, sprite name, or binding key
     String      label;       // optional display label
     uint32_t    color   = 0xFFFFFF;
+    String      colorKey;    // data key with a "#RRGGBB" value that overrides color, e.g. "spool.color"
     int16_t     x       = 0;
     int16_t     y       = 0;
     uint8_t     size    = 1;   // font scale for text/data values, pixel scale for sprites
@@ -57,11 +58,26 @@ public:
         }
     }
 
+    // The node's own chip temperature in °C (NAN: no reading), shown as
+    // node.chip.temperature. Kept apart from the relayed values so a full
+    // state message doesn't clear it; redraws only when the whole degree changes.
+    static constexpr const char* ChipTemperatureKey = "node.chip.temperature";
+    void setChipTemperature(float celsius) {
+        int16_t rounded = isnan(celsius) ? NoChipTemperature : (int16_t)lroundf(celsius);
+        if (_chipTemperature != rounded) {
+            _chipTemperature = rounded;
+            _version++;
+        }
+    }
+
     // Display string for a binding key: "210°C", "42.0%", "--" when unknown
     String resolve(const String& key) const;
 
     // A text value as sent ("printing"; booleans read "Yes"/"No"); empty when unknown or numeric
     String text(const String& key) const;
+
+    // A "#RRGGBB" value as 0xRRGGBB; fallback when the key is unknown or isn't a colour
+    uint32_t color(const String& key, uint32_t fallback) const;
 
     // Server and Moonraker both reachable, Klipper ready
     bool online() const { return _moonrakerConnected; }
@@ -79,6 +95,8 @@ private:
     SemaphoreHandle_t       _mutex = nullptr;
     std::map<String, Value> _values;
     volatile bool           _moonrakerConnected = false;
+    static constexpr int16_t NoChipTemperature = INT16_MIN;
+    volatile int16_t        _chipTemperature = NoChipTemperature;
     std::atomic<uint32_t>   _version{0};
 
     PrinterState(const PrinterState&) = delete;
@@ -135,6 +153,7 @@ struct DisplaySlotConfig {
     int16_t                         width       = 128;
     int16_t                         height      = 64;
     uint8_t                         rotation    = 0;
+    uint8_t                         brightness  = 100;  // percent, already scaled by the node's
     String                          default_group;
     std::map<String, String>        triggers;   // "state:printing" → "printing_faces"
 };
@@ -156,6 +175,8 @@ struct NodeConfig {
     String                                  node_id;
     String                                  friendly_name;
     uint32_t                                sleep_after_s   = 300;  // 0 = never
+    bool                                    sleep_dim       = false;  // asleep: dim instead of off
+    uint8_t                                 sleep_brightness = 5;     // percent, when dimming
     std::vector<DisplaySlotConfig>          displays;
     std::map<String, Group>                 library_groups;
     std::map<String, SpriteInfo>            sprites;

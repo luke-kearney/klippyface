@@ -3,7 +3,20 @@
 
 static const char* TAG = "RENDER";
 
-static void renderTextElement(const FrameElement& element, DisplayDriver& display) {
+// Pixels kept clear of a round panel's edge, and the gap between repeats of a scrolling value
+static const int16_t ROUND_MARGIN = 8;
+static const char* SCROLL_GAP = "   ";
+
+// The element's colour, or the colour its color_key reads (e.g. the loaded filament's).
+// Monochrome panels keep the fixed colour: a black filament would switch the pixels off.
+static uint32_t elementColor(const FrameElement& element, const PrinterState* state,
+                             const DisplayDriver& display) {
+    if (element.colorKey.length() == 0 || !state || !display.isColor()) return element.color;
+    return state->color(element.colorKey, element.color);
+}
+
+static void renderTextElement(const FrameElement& element, DisplayDriver& display,
+                              const PrinterState* state) {
     std::string glyphs = toFontText(element.value.c_str());
     const char* text = glyphs.c_str();
     size_t len = glyphs.length();
@@ -17,21 +30,54 @@ static void renderTextElement(const FrameElement& element, DisplayDriver& displa
     // Text wider than the panel wraps onto more lines: keep it in every band
     if (textW <= display.width() && !display.rowsVisible(cy, textH)) return;
 
-    display.setTextColor(element.color);
+    display.setTextColor(elementColor(element, state, display));
     display.setTextSize(element.size);
     display.setCursor(cx, cy);
     display.print(text);
 }
 
+// Width a line of text at rows [top, top + h) can use: the panel's width, or on
+// a round panel the chord that fits inside the circle across all of those rows.
+static int16_t visibleWidth(const DisplayDriver& display, int16_t top, int16_t h) {
+    if (!display.isRound()) return display.width();
+
+    float r = display.width() / 2.0f;
+    float d = max(fabsf(top - r), fabsf(top + h - r));
+    if (d >= r) return 0;
+    return (int16_t)(2 * sqrtf(r * r - d * d)) - ROUND_MARGIN;
+}
+
+// A data value's text, and how many characters of it fit on its line (0 = all of it)
+static std::string dataValueText(const FrameElement& element, const DisplayDriver& display,
+                                 const PrinterState* state, size_t& fitChars) {
+    std::string glyphs = toFontText(state->resolve(element.value).c_str());
+    int16_t charW = 6 * element.size;
+    int16_t textH = 8 * element.size;
+    int16_t avail = visibleWidth(display, element.y - textH / 2, textH);
+    size_t fits = avail > 0 ? avail / charW : 0;
+    fitChars = (fits >= 1 && glyphs.length() > fits) ? fits : 0;
+    return glyphs;
+}
+
+// A value too long for its line scrolls through it one character per step,
+// looping with a gap, rather than running off the panel.
 static void renderDataValueElement(const FrameElement& element, DisplayDriver& display,
-                                    const PrinterState* state) {
+                                    const PrinterState* state, uint32_t scrollStep) {
     if (!state) {
         Serial.printf("[%s] No PrinterState for DataValue '%s'\n",
                       TAG, element.value.c_str());
         return;
     }
 
-    std::string glyphs = toFontText(state->resolve(element.value).c_str());
+    size_t fitChars = 0;
+    std::string glyphs = dataValueText(element, display, state, fitChars);
+    if (fitChars > 0) {
+        std::string loop = glyphs + SCROLL_GAP;
+        size_t start = scrollStep % loop.length();
+        std::string window;
+        for (size_t i = 0; i < fitChars; i++) window += loop[(start + i) % loop.length()];
+        glyphs = window;
+    }
     const char* text = glyphs.c_str();
     size_t len = glyphs.length();
 
@@ -43,14 +89,26 @@ static void renderDataValueElement(const FrameElement& element, DisplayDriver& d
     // Text wider than the panel wraps onto more lines: keep it in every band
     if (textW <= display.width() && !display.rowsVisible(cy, textH)) return;
 
-    display.setTextColor(element.color);
+    display.setTextColor(elementColor(element, state, display));
     display.setTextSize(element.size);
     display.setCursor(cx, cy);
     display.print(text);
 }
 
+bool frameScrolls(const Frame& frame, const DisplayDriver& display, const PrinterState* state) {
+    if (!state) return false;
+    for (const auto& element : frame.elements) {
+        if (element.type != FrameElement::DataValue) continue;
+        size_t fitChars = 0;
+        dataValueText(element, display, state, fitChars);
+        if (fitChars > 0) return true;
+    }
+    return false;
+}
+
 static void renderSpriteElement(const FrameElement& element, DisplayDriver& display,
-                                 const std::map<String, Sprite>* sprites) {
+                                 const std::map<String, Sprite>* sprites,
+                                 const PrinterState* state) {
     if (!sprites) {
         Serial.printf("[%s] No sprite map available for '%s'\n",
                       TAG, element.value.c_str());
@@ -65,6 +123,7 @@ static void renderSpriteElement(const FrameElement& element, DisplayDriver& disp
     }
 
     const Sprite& sprite = it->second;
+    uint32_t color = elementColor(element, state, display);
     if (!display.rowsVisible(element.y, sprite.height * element.size)) return;
     size_t stride = (sprite.width + 7) / 8;
     bool oneBit = sprite.byteSize() == stride * sprite.height;
@@ -75,7 +134,7 @@ static void renderSpriteElement(const FrameElement& element, DisplayDriver& disp
         for (int16_t py = 0; py < sprite.height; py++) {
             for (int16_t px = 0; px < sprite.width; px++) {
                 if (data[py * stride + px / 8] & (0x80 >> (px % 8)))
-                    display.fillRect(element.x + px * s, element.y + py * s, s, s, element.color);
+                    display.fillRect(element.x + px * s, element.y + py * s, s, s, color);
             }
         }
         return;
@@ -83,26 +142,27 @@ static void renderSpriteElement(const FrameElement& element, DisplayDriver& disp
     display.drawBitmap(element.x, element.y,
                        sprite.rawData(), sprite.byteSize(),
                        sprite.width, sprite.height,
-                       element.color);
+                       color);
 }
 
 void renderFrame(const Frame& frame, DisplayDriver& display,
                  const std::map<String, Sprite>* sprites,
-                 const PrinterState* state) {
+                 const PrinterState* state,
+                 uint32_t scrollStep) {
     display.clear(frame.bg_color);
 
     for (const auto& element : frame.elements) {
         switch (element.type) {
             case FrameElement::Text:
-                renderTextElement(element, display);
+                renderTextElement(element, display, state);
                 break;
 
             case FrameElement::Sprite:
-                renderSpriteElement(element, display, sprites);
+                renderSpriteElement(element, display, sprites, state);
                 break;
 
             case FrameElement::DataValue:
-                renderDataValueElement(element, display, state);
+                renderDataValueElement(element, display, state, scrollStep);
                 break;
         }
     }

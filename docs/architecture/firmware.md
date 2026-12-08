@@ -90,6 +90,8 @@ public:
 
 **Color convention:** `uint32_t` is always RGB888 (8-8-8). Monochrome drivers map any non-zero → white (1), zero → black (0). Color drivers use the full value.
 
+**Colour keys:** an element with a `colorKey` (config `color_key`, e.g. `spool.color`) is drawn in the colour that key's value reads (`PrinterState::color`), falling back to its `color` while there's none. On monochrome panels (`isColor()` false) the fixed colour is always used. `DisplayManager::dataValues` includes colour keys, so a colour change redraws the frame.
+
 **`drawBitmap` auto-detect:** The `dataSize` parameter allows color drivers to distinguish between RGB565 sprites (`dataSize == w*h*2`) and 1-bit mask sprites (any other size). The renderer passes `sprite.byteSize()` from the source data.
 
 ### Driver Registry (Factory)
@@ -118,6 +120,7 @@ Adding a new display type = one class implementing `DisplayDriver` + one line in
 - Uses `moononournation/GFX Library for Arduino@1.3.5`: `Arduino_ESP32PAR8` + `Arduino_HX8347D`, or `Arduino_ESP32SPI` + `Arduino_ST7789` / `Arduino_GC9A01`. The driver owns and frees the bus, panel and canvas (the library frees none of them)
 - Frames are drawn off-screen and pushed whole, so the panel never shows a cleared or half-drawn frame (drawing straight to the panel blanked it on every frame change). With PSRAM, or 48 KB of RAM to spare, that's one full-frame `Arduino_Canvas` flushed in `show()`. Otherwise the frame is rendered in equal horizontal **bands** of ~16 KB through one band-sized canvas: `DisplayManager` calls `beginBand(i)`, `renderFrame()` and `show()` once per band (`DisplayDriver::bandCount()`), drawing calls are offset to the band, and `Renderer` skips elements outside it (`rowsVisible()`). HX8347D on a classic ESP32: 10 bands of 240×32 (15 KB), ~51 ms per frame, dominated by the bus push. Direct drawing remains only as a fallback if even a band can't be allocated
 - Bus config: SPI needs `sclk`, `mosi`, `dc`; `cs`, `rst`, `miso`, `bl` optional. `ips` (default on for SPI panels, off for HX8347D), `col_offset` / `row_offset` (e.g. `row_offset: 20` for 240×280 ST7789V2; `col_offset2` / `row_offset2` for the flipped rotations, default the same), `freq` (SPI Hz)
+- Brightness: each display's `brightness` in the config is a percentage the server has already worked out (node × display). With a `bl` pin the backlight is dimmed by PWM (LEDC, 5 kHz, one channel per panel); without one the panel can't dim. `Sh1106Driver` maps it to the OLED's contrast, whose visible range is narrow. A change is applied without re-initialising the panel
 - Width/height for SPI panels are the panel's native size at rotation 0; HX8347D uses the controller's native 240×320 and `rotation` picks the orientation
 - `DisplayManager` skips its shared `SPI.begin()` for these panels: Arduino_GFX sets up its own SPI host and pins
 - Color conversion: `rgb888to565()` static helper (`0xRRGGBB` → `uint16_t RGB565`)
@@ -226,7 +229,8 @@ to the companion server, replacing the old 5-minute HTTP polling:
 
 - **Connect:** `ws://{host}:{port}/api/ws/node/{mac}`
 - **On connect:** sends `hello` with identity and `config_version`
-- **Heartbeat:** every 30s, carries `heap_free`, `uptime_s`, `rssi`, `display_count`
+- **Heartbeat:** every 30s, carries `heap_free`, `uptime_s`, `rssi`, `display_count`, and `chip_temp_c`: °C on the ESP32-S3, `null` ("not supported") on the classic ESP32, whose `temperatureRead()` returns a fixed value on most chips. The first read is logged: `[SRVCLIENT] Chip temperature: …`
+- **Chip temperature:** `ServerClient` reads it every 30 s, online or not, and hands it to `PrinterState`, which shows it as the `node.chip.temperature` key. Like `moonraker.connected` it's held apart from the relayed values, so a full `state` doesn't clear it, and it only bumps the redraw version when the whole degree changes
 - **Commands:** handles `refresh_config` (fetches config on-demand), `config_status` (version check). Both only set a pending flag; `tick()` runs one fetch for any number of requests, outside the WS callback. The fetched JSON is queued for `displayTask` as a heap `char*` (newest wins: an older queued config is evicted and freed) and parsed in place (ArduinoJson zero-copy).
 - **Printer state:** `state` messages go into `PrinterState` (`full: true` replaces everything). A change of `klippyface.state` (the state the server works out: idle, busy, heating, printing, paused, complete, cancelled, error) fires `state:<value>`; a full snapshot fires it again, because the node re-announces after applying a config and its new engines need the current state.
 - **Unmapped states:** a `state:*` trigger with no group on a display switches it to its default group (`AnimationEngine::onTrigger`), so e.g. the printing face doesn't stay up after a cancel.
@@ -244,4 +248,6 @@ to the companion server, replacing the old 5-minute HTTP polling:
 
 The discovered address is never saved; it's looked up again on each boot.
 
-No connection groups exist by default: map the `wifi:`/`server:`/`moonraker:disconnected` triggers to a group on a display to show one. The screens sleep (power off) after the node's `sleep_after_s` (from its config; default 300, 0 = never) without a trigger or command, but never while `klippyface.active` is true (printing, paused, heating, busy, error) and the server and Moonraker are reachable; the countdown starts when the printer goes to rest. Waking shows the current printer state's face.
+No connection groups exist by default: map the `wifi:`/`server:`/`moonraker:disconnected` triggers to a group on a display to show one. The screens sleep after the node's `sleep_after_s` (from its config; default 300, 0 = never) without a trigger or command, but never while `klippyface.active` is true (printing, paused, heating, busy, error) and the server and Moonraker are reachable; the countdown starts when the printer goes to rest. `sleep_mode` decides what sleeping means: `off` powers the panels and backlights off; `dim` drops each display to `sleep_brightness` (never above its normal brightness), keeps drawing, and fires the node-side trigger `screen:sleep`, so a display with a group mapped to it shows that (the starter packs map their sleepy face) and the others keep their face. Waking restores the brightness and shows the current printer state's face.
+
+A trigger, a command, the printer becoming active, a short press of BOOT, or a touch wakes the screens; the last two also restart the countdown while awake. Touch wake only watches the touch chip's interrupt pin (`TOUCH_INT_PIN` in `Board.h`, with `TOUCH_RST_PIN` pulsed at boot) from `gpioMonitorTask`; nothing is read over I2C, so it needs no bus. Set for the Touch 1.28 (CST816S, INT 5, RST 13); the 1.69's pins aren't confirmed, so it is off there (#61).

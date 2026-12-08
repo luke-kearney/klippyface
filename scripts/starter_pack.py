@@ -10,6 +10,8 @@ larger colour panels and writes them back into the same file:
     centred, tinted in the state's colour
   - state label and data value as large centred text below the face
   - the error state on a dark red background instead of the red strip
+  - the two filament groups ("filament", "printing_filament") have their own
+    layouts per profile, see FILAMENT_LAYOUTS
 
 Sprites are shared: larger profiles scale them on the device rather than
 storing bigger copies. Re-running replaces the generated groups, so edit the
@@ -87,6 +89,42 @@ STATE_COLORS = {
     "cancelled": "#A1A1AA",
 }
 ERROR_BG = "#450A0A"
+MUTED = "#A1A1AA"
+DIM = "#71717A"
+
+# Filament faces don't follow the face / label / value layout. Per profile:
+#   filament:          icon (y, scale), then (y, size) for material, name,
+#                      vendor, weight left and its "LEFT" label
+#   printing_filament: face (x, y, scale), then (y, size) for progress, name,
+#                      the used row (weight at used_x[0], length at used_x[1])
+#                      and its "USED" label
+FILAMENT_LAYOUTS = {
+    "tft320x240": {
+        "filament": {"icon": (14, 5), "material": (122, 5), "name": (162, 2), "vendor": (180, 1),
+                     "weight": (204, 3), "label": (228, 1)},
+        "printing_filament": {"face": (58, 8, 3), "progress": (122, 4), "name": (156, 2),
+                              "used": (192, 3), "used_x": (100, 220), "label": (222, 2)},
+    },
+    "tft240x320": {
+        "filament": {"icon": (30, 5), "material": (150, 5), "name": (196, 2), "vendor": (216, 1),
+                     "weight": (250, 3), "label": (280, 2)},
+        "printing_filament": {"face": (18, 30, 3), "progress": (150, 4), "name": (190, 2),
+                              "used": (236, 3), "used_x": (60, 168), "label": (274, 2)},
+    },
+    "tft240x280": {
+        "filament": {"icon": (24, 5), "material": (140, 5), "name": (180, 2), "vendor": (200, 1),
+                     "weight": (228, 3), "label": (254, 1)},
+        "printing_filament": {"face": (18, 20, 3), "progress": (136, 4), "name": (172, 2),
+                              "used": (210, 3), "used_x": (60, 168), "label": (244, 2)},
+    },
+    # Checked on a Waveshare ESP32-S3-Touch-LCD-1.28
+    "round240": {
+        "filament": {"icon": (26, 4), "material": (116, 4), "name": (150, 2), "vendor": (166, 1),
+                     "weight": (186, 2), "label": (207, 1)},
+        "printing_filament": {"face": (52, 30, 2), "progress": (112, 3), "name": (142, 2),
+                              "used": (174, 2), "used_x": (80, 160), "label": (198, 1)},
+    },
+}
 
 
 def scale_for(sprites, ids, box, max_scale):
@@ -96,11 +134,48 @@ def scale_for(sprites, ids, box, max_scale):
     return max(1, min(max_scale, box[2] // w, box[3] // h))
 
 
-def element(type_, value, color, x, y, size):
-    return {"type": type_, "value": value, "label": "", "color": color, "x": x, "y": y, "size": size}
+def element(type_, value, color, x, y, size, color_key=None):
+    el = {"type": type_, "value": value, "label": "", "color": color, "x": x, "y": y, "size": size}
+    if color_key:
+        el["color_key"] = color_key
+    return el
 
 
-def layout_frame(frame, group_id, prof, sprites, scale):
+def filament_elements(group_id, profile_id, prof, sprites):
+    """The filament groups' elements for one profile, from FILAMENT_LAYOUTS."""
+    lay = FILAMENT_LAYOUTS[profile_id][group_id]
+    cx = prof["width"] // 2
+    if group_id == "filament":
+        icon_y, icon_scale = lay["icon"]
+        icon_x = cx - sprites["icon_spool"]["width"] * icon_scale // 2
+        return [
+            element("sprite", "icon_spool", "#FFFFFF", icon_x, icon_y, icon_scale, "spool.color"),
+            element("datavalue", "spool.material", "#FFFFFF", cx, *lay["material"]),
+            element("datavalue", "spool.name", MUTED, cx, *lay["name"]),
+            element("datavalue", "spool.vendor", DIM, cx, *lay["vendor"]),
+            element("datavalue", "spool.remaining_weight", "#FFFFFF", cx, *lay["weight"]),
+            element("text", "LEFT", MUTED, cx, *lay["label"]),
+        ]
+    face_x, face_y, face_scale = lay["face"]
+    used_y, used_size = lay["used"]
+    return [
+        element("sprite", "face_printing", STATE_COLORS["printing"], face_x, face_y, face_scale),
+        element("datavalue", "print_stats.progress", "#FFFFFF", cx, *lay["progress"]),
+        element("datavalue", "spool.name", MUTED, cx, *lay["name"], "spool.color"),
+        element("datavalue", "klippyface.print.used_weight", "#FFFFFF", lay["used_x"][0], used_y, used_size),
+        element("datavalue", "klippyface.print.used_length", "#FFFFFF", lay["used_x"][1], used_y, used_size),
+        element("text", "USED", MUTED, cx, *lay["label"]),
+    ]
+
+
+def layout_frame(frame, group_id, prof, sprites, scale, profile_id=None):
+    if group_id in ("filament", "printing_filament"):
+        return {
+            "duration_ms": frame["duration_ms"],
+            "bg_color": frame["bg_color"],
+            "elements": filament_elements(group_id, profile_id, prof, sprites),
+        }
+
     color = STATE_COLORS.get(group_id, "#FFFFFF")
     is_error = group_id == "error"
     bx, by, bw, bh = prof["face_box"]
@@ -138,7 +213,7 @@ def generate_group(base, profile_id, prof, sprites, order_offset):
         for el in f["elements"]
         if el["type"] == "sprite" and el["value"].startswith("face_")
     }
-    scale = scale_for(sprites, faces, prof["face_box"], prof["max_scale"])
+    scale = scale_for(sprites, faces, prof["face_box"], prof["max_scale"]) if faces else 1
     return {
         "id": f"{base['id']}_{profile_id}",
         "label": f"{base['label']} · {prof['label']}",
@@ -149,7 +224,7 @@ def generate_group(base, profile_id, prof, sprites, order_offset):
                 "label": s["label"],
                 "loop_count": s["loop_count"],
                 "frame_time": s["frame_time"],
-                "frames": [layout_frame(f, base["id"], prof, sprites, scale) for f in s["frames"]],
+                "frames": [layout_frame(f, base["id"], prof, sprites, scale, profile_id) for f in s["frames"]],
             }
             for s in base["sets"]
         ],

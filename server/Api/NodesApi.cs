@@ -27,8 +27,12 @@ public static class NodesApi
 
         var nodes = app.MapGroup("/api/nodes");
 
-        nodes.MapGet("/", async (KlippyfaceDbContext db) =>
-            await db.Nodes.OrderBy(n => n.FriendlyName).ToListAsync());
+        nodes.MapGet("/", async (KlippyfaceDbContext db, NodeStatusService statusService) =>
+        {
+            var list = await db.Nodes.OrderBy(n => n.FriendlyName).ToListAsync();
+            foreach (var node in list) FillChip(node, statusService);
+            return list;
+        });
 
         nodes.MapPost("/", async (KlippyfaceDbContext db, NodeRegistry registry, Node node) =>
         {
@@ -56,13 +60,15 @@ public static class NodesApi
             return Results.Created($"/api/nodes/{node.Id}", node);
         });
 
-        nodes.MapGet("/{id}", async (KlippyfaceDbContext db, string id) =>
+        nodes.MapGet("/{id}", async (KlippyfaceDbContext db, NodeStatusService statusService, string id) =>
         {
             var node = await db.Nodes
                 .Include(n => n.Displays.OrderBy(d => d.SortOrder))
                 .Include(n => n.Assignments)
                 .FirstOrDefaultAsync(n => n.Id == id);
-            return node is null ? Results.NotFound() : Results.Ok(node);
+            if (node is null) return Results.NotFound();
+            FillChip(node, statusService);
+            return Results.Ok(node);
         });
 
         nodes.MapPut("/{id}", async (KlippyfaceDbContext db, string id, NodeUpdate input, NodePublisher publisher) =>
@@ -71,15 +77,27 @@ public static class NodesApi
             if (node is null) return Results.NotFound();
             if (input.SleepAfterSeconds is < 0 or > NodeUpdate.MaxSleepAfterSeconds)
                 return Results.BadRequest($"sleep_after_seconds must be 0 (never) to {NodeUpdate.MaxSleepAfterSeconds}");
+            if (input.Brightness is < 0 or > 100)
+                return Results.BadRequest("brightness must be 0 to 100");
+            if (input.SleepMode is { } mode && !SleepModes.IsValid(mode))
+                return Results.BadRequest("sleep_mode must be \"off\" or \"dim\"");
+            if (input.SleepBrightness is < 1 or > 100)
+                return Results.BadRequest("sleep_brightness must be 1 to 100");
 
             node.FriendlyName = input.FriendlyName;
             node.Description = input.Description;
             node.UpdatedAt = DateTime.UtcNow;
             var sleepChanged = input.SleepAfterSeconds is { } sleep && sleep != node.SleepAfterSeconds;
             if (sleepChanged) node.SleepAfterSeconds = input.SleepAfterSeconds!.Value;
+            var brightnessChanged = input.Brightness is { } brightness && brightness != node.Brightness;
+            if (brightnessChanged) node.Brightness = input.Brightness!.Value;
+            var sleepStyleChanged = (input.SleepMode is { } m && m != node.SleepMode)
+                || (input.SleepBrightness is { } sb && sb != node.SleepBrightness);
+            node.SleepMode = input.SleepMode ?? node.SleepMode;
+            node.SleepBrightness = input.SleepBrightness ?? node.SleepBrightness;
             await db.SaveChangesAsync();
-            // The timeout is part of the node's config; names aren't
-            if (sleepChanged) await publisher.RefreshNodeAsync(id);
+            // Sleep and brightness settings are part of the node's config; names aren't
+            if (sleepChanged || brightnessChanged || sleepStyleChanged) await publisher.RefreshNodeAsync(id);
             return Results.Ok(node);
         });
 
@@ -132,6 +150,7 @@ public static class NodesApi
             if (node is null) return Results.NotFound("Node not found");
 
             display.NodeId = nodeId;
+            display.Brightness = Math.Clamp(display.Brightness, 0, 100);
             await registry.AddDisplayAsync(display);
             await db.SaveChangesAsync();
             await publisher.RefreshNodeAsync(nodeId);
@@ -163,6 +182,7 @@ public static class NodesApi
             return Results.Ok(assignment);
         });
 
+        // Brightness has its own endpoint (below), so saving the display dialog can't reset it
         displays.MapPut("/{displayId}", async (KlippyfaceDbContext db, string nodeId, string displayId, NodeDisplay input, NodePublisher publisher) =>
         {
             var display = await db.NodeDisplays
@@ -179,6 +199,22 @@ public static class NodesApi
             display.SortOrder = input.SortOrder;
             await db.SaveChangesAsync();
             await publisher.RefreshNodeAsync(nodeId);
+            return Results.Ok(display);
+        });
+
+        displays.MapPut("/{displayId}/brightness", async (KlippyfaceDbContext db, string nodeId, string displayId, BrightnessUpdate input, NodePublisher publisher) =>
+        {
+            if (input.Brightness is < 0 or > 100) return Results.BadRequest("brightness must be 0 to 100");
+            var display = await db.NodeDisplays
+                .FirstOrDefaultAsync(d => d.Id == displayId && d.NodeId == nodeId);
+            if (display is null) return Results.NotFound();
+
+            if (display.Brightness != input.Brightness)
+            {
+                display.Brightness = input.Brightness;
+                await db.SaveChangesAsync();
+                await publisher.RefreshNodeAsync(nodeId);
+            }
             return Results.Ok(display);
         });
 
@@ -346,7 +382,7 @@ public static class NodesApi
                     }
                     case "heartbeat":
                     {
-                        statusService.Heartbeat(macAddress);
+                        statusService.Heartbeat(macAddress, ReadChipTemperature(msg));
                         await PersistLastSeenAsync(scopeFactory, dbNodeId);
                         break;
                     }
@@ -360,6 +396,26 @@ public static class NodesApi
         {
             statusService.Unregister(macAddress, ws);
         }
+    }
+
+    /// <summary>
+    /// The heartbeat's <c>chip_temp_c</c>: a believable °C value, <c>null</c> for a chip
+    /// without a usable sensor, or left out (older firmware, no reading yet).
+    /// </summary>
+    public static ChipReading ReadChipTemperature(JsonObject heartbeat)
+    {
+        if (!heartbeat.TryGetPropertyValue("chip_temp_c", out var value)) return ChipReading.Unknown;
+        if (value is null) return ChipReading.NotSupported;
+        return value is JsonValue v && v.TryGetValue<double>(out var c) && c is >= -40 and <= 150
+            ? new ChipReading(true, Math.Round(c, 1))
+            : ChipReading.Unknown;
+    }
+
+    private static void FillChip(Node node, NodeStatusService statusService)
+    {
+        var chip = statusService.GetChipReading(node.MacAddress);
+        node.ChipTemperature = chip.Celsius;
+        node.ChipTemperatureSupported = chip.Supported;
     }
 
     private static void WarnRefused(ILogger log, string mac)

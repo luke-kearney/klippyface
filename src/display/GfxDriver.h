@@ -22,10 +22,12 @@ public:
 
     bool init() override;
     void powerSave(bool enable) override;
+    void setBrightness(uint8_t percent) override;
 
     int16_t  width() const override;
     int16_t  height() const override;
     bool     isColor() const override;
+    bool     isRound() const override { return _panel == Panel::Gc9a01; }
     uint8_t  bitDepth() const override;
 
     void clear(uint32_t color = 0) override;
@@ -67,6 +69,9 @@ private:
     int16_t  _height;
     uint8_t  _rotation;
     int8_t   _blPin;
+    int8_t   _blChannel;       // LEDC channel dimming the backlight, -1 = plain on/off
+    uint8_t  _brightness;      // percent
+    bool     _asleep;
     bool     _ips;
     String   _busType;
     int32_t  _freq;
@@ -80,6 +85,7 @@ private:
     Arduino_GFX* createPanel();
     void setupCanvas();
     bool allocCanvas(int16_t w, int16_t h);
+    void writeBacklight();
     int16_t by(int16_t y) const { return y - _bandY; }  // panel row -> canvas row
 };
 

@@ -4,7 +4,7 @@ From nothing to a display showing your printer, in five steps. No compiling, and
 
 **You need:**
 
-- **A display board.** Supported: Waveshare ESP32-S3-Touch-LCD-1.69, Waveshare ESP32-S3-LCD-1.28, or a classic ESP32 DevKit with an SH1106 OLED or HX8347D TFT. See [Hardware](hardware/index.md)
+- **A display board.** Supported: Waveshare ESP32-S3-Touch-LCD-1.69, Waveshare ESP32-S3-Touch-LCD-1.28 or ESP32-S3-LCD-1.28 (round), or a classic ESP32 DevKit with an SH1106 OLED or HX8347D TFT. See [Hardware](hardware/index.md)
 - **An always-on computer on the same network as the printer** for the Klippyface server: the Klipper Pi itself, a NUC, a NAS or a home server
 - **Chrome or Edge and a USB data cable**, to flash the board once
 
@@ -58,7 +58,8 @@ Use this on Firefox or Safari, or if the flasher can't open the port.
    | Board | File |
    |-------|------|
    | Waveshare ESP32-S3-Touch-LCD-1.69 | `klippyface-firmware-<version>-esp32s3-ws-lcd169-full.bin` |
-   | Waveshare ESP32-S3-LCD-1.28 (round) | `klippyface-firmware-<version>-esp32s3-ws-lcd128-full.bin` |
+   | Waveshare ESP32-S3-Touch-LCD-1.28 (round, touch) | `klippyface-firmware-<version>-esp32s3-ws-touch-lcd128-full.bin` |
+   | Waveshare ESP32-S3-LCD-1.28 (round, no touch) | `klippyface-firmware-<version>-esp32s3-ws-lcd128-full.bin` |
    | Classic ESP32 DevKit | `klippyface-firmware-<version>-esp32dev-full.bin` |
 
 2. Plug the board in over USB and open **https://esptool.spacehuhn.com** in Chrome or Edge
@@ -94,7 +95,8 @@ That's it. For each extra display, repeat steps 3 and 5.
 |---------|-----|
 | The board never shows up under **Pending** | The display and the server must be on the **same network**: not the guest WiFi, and not a separate VLAN or subnet. Check the server's firewall allows **TCP 5000** (and **UDP 5353** for discovery). On **Docker Desktop** (Mac/Windows) discovery can't work: redo the WiFi setup and type the server's IP as **Server address** |
 | I need to redo the WiFi setup | Hold **BOOT** on the board for 3 seconds. It resets and `Klippyface-Setup` comes back |
-| The screen stays black after accepting | Get the serial log (below) and look for lines starting with `[GFX]`. Report it with a photo: [#21](https://github.com/luke-kearney/klippyface/issues/21) (1.69"), [#29](https://github.com/luke-kearney/klippyface/issues/29) (1.28") |
+| A round 1.28" screen stays black after accepting | The touch and non-touch boards wire the screen differently. In **Nodes**, open the node, edit its display and pick the other 1.28 **board preset** (or reflash with the firmware for your board) |
+| The screen stays black after accepting | Get the serial log (below) and look for lines starting with `[GFX]`. Report it with a photo: [open an issue](https://github.com/luke-kearney/klippyface/issues/new) (1.69"), [#29](https://github.com/luke-kearney/klippyface/issues/29) (1.28") |
 | **Printer** never shows Connected | Check Moonraker's IP and port, and `trusted_clients` or the API key |
 | The server moved to a new IP | Nothing to do: displays look for it again after 30 seconds offline |
 | Getting a serial log | In esptool.spacehuhn.com click **Connect**, open the console and press the board's reset button. Or with PlatformIO: `pio device monitor` (115200 baud) |

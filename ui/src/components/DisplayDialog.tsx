@@ -69,7 +69,7 @@ const PIN_FIELDS: Record<string, { key: string; label: string; def: number | '';
   ],
 }
 
-function parseBus(json: string): Pins {
+export function parseBus(json: string): Pins {
   try {
     return JSON.parse(json || '{}')
   } catch {

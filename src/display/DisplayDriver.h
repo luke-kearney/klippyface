@@ -11,11 +11,15 @@ public:
     // -- Lifecycle --------------------------------------------------------
     virtual bool init() = 0;
     virtual void powerSave(bool enable) = 0;
+    // 0-100 %. Drivers that can't dim (no backlight pin) keep the default.
+    virtual void setBrightness(uint8_t percent) { (void)percent; }
 
     // -- Info -------------------------------------------------------------
     virtual int16_t  width() const = 0;
     virtual int16_t  height() const = 0;
     virtual bool     isColor() const = 0;
+    // A circular panel: only the inscribed circle of width() x height() is visible
+    virtual bool     isRound() const { return false; }
     virtual uint8_t  bitDepth() const = 0;
 
     // -- Drawing ----------------------------------------------------------
