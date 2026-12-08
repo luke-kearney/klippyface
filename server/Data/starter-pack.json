@@ -859,6 +859,153 @@
       "sort_order": 8
     },
     {
+      "id": "filament",
+      "label": "Filament",
+      "sort_order": 9,
+      "sets": [
+        {
+          "label": "Loaded spool",
+          "loop_count": 0,
+          "frame_time": 1000,
+          "frames": [
+            {
+              "duration_ms": 1000,
+              "bg_color": "#000000",
+              "elements": [
+                {
+                  "type": "sprite",
+                  "value": "icon_spool",
+                  "label": "Spool",
+                  "color": "#FFFFFF",
+                  "x": 6,
+                  "y": 3,
+                  "color_key": "spool.color"
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.material",
+                  "label": "Material",
+                  "color": "#FFFFFF",
+                  "x": 78,
+                  "y": 11,
+                  "size": 2
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.name",
+                  "label": "Filament",
+                  "color": "#FFFFFF",
+                  "x": 64,
+                  "y": 28
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.vendor",
+                  "label": "Vendor",
+                  "color": "#A1A1AA",
+                  "x": 64,
+                  "y": 40
+                },
+                {
+                  "type": "sprite",
+                  "value": "strip_rule",
+                  "label": "Strip rule",
+                  "color": "#71717A",
+                  "x": 0,
+                  "y": 50
+                },
+                {
+                  "type": "text",
+                  "value": "LEFT",
+                  "label": "Label",
+                  "color": "#A1A1AA",
+                  "x": 27,
+                  "y": 59
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.remaining_weight",
+                  "label": "Remaining",
+                  "color": "#FFFFFF",
+                  "x": 104,
+                  "y": 59
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "printing_filament",
+      "label": "Printing + filament",
+      "sort_order": 10,
+      "sets": [
+        {
+          "label": "Progress and filament used",
+          "loop_count": 0,
+          "frame_time": 1000,
+          "frames": [
+            {
+              "duration_ms": 1000,
+              "bg_color": "#000000",
+              "elements": [
+                {
+                  "type": "sprite",
+                  "value": "face_printing",
+                  "label": "Face printing",
+                  "color": "#FFFFFF",
+                  "x": 0,
+                  "y": 0
+                },
+                {
+                  "type": "datavalue",
+                  "value": "print_stats.progress",
+                  "label": "Progress",
+                  "color": "#FFFFFF",
+                  "x": 98,
+                  "y": 14
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.name",
+                  "label": "Filament",
+                  "color": "#FFFFFF",
+                  "x": 64,
+                  "y": 39,
+                  "color_key": "spool.color"
+                },
+                {
+                  "type": "sprite",
+                  "value": "strip_rule",
+                  "label": "Strip rule",
+                  "color": "#71717A",
+                  "x": 0,
+                  "y": 50
+                },
+                {
+                  "type": "datavalue",
+                  "value": "klippyface.print.used_weight",
+                  "label": "Used (g)",
+                  "color": "#FFFFFF",
+                  "x": 30,
+                  "y": 59
+                },
+                {
+                  "type": "datavalue",
+                  "value": "klippyface.print.used_length",
+                  "label": "Used (m)",
+                  "color": "#FFFFFF",
+                  "x": 96,
+                  "y": 59
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "idle_tft320x240",
       "label": "Idle · 320×240",
       "profile": "tft320x240",
@@ -1475,6 +1622,158 @@
                   "x": 160,
                   "y": 188,
                   "size": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "filament_tft320x240",
+      "label": "Filament · 320×240",
+      "profile": "tft320x240",
+      "sort_order": 19,
+      "sets": [
+        {
+          "label": "Loaded spool",
+          "loop_count": 0,
+          "frame_time": 1000,
+          "frames": [
+            {
+              "duration_ms": 1000,
+              "bg_color": "#000000",
+              "elements": [
+                {
+                  "type": "sprite",
+                  "value": "icon_spool",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 120,
+                  "y": 14,
+                  "size": 5,
+                  "color_key": "spool.color"
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.material",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 160,
+                  "y": 122,
+                  "size": 5
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.name",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 160,
+                  "y": 162,
+                  "size": 2
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.vendor",
+                  "label": "",
+                  "color": "#71717A",
+                  "x": 160,
+                  "y": 180,
+                  "size": 1
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.remaining_weight",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 160,
+                  "y": 204,
+                  "size": 3
+                },
+                {
+                  "type": "text",
+                  "value": "LEFT",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 160,
+                  "y": 228,
+                  "size": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "printing_filament_tft320x240",
+      "label": "Printing + filament · 320×240",
+      "profile": "tft320x240",
+      "sort_order": 20,
+      "sets": [
+        {
+          "label": "Progress and filament used",
+          "loop_count": 0,
+          "frame_time": 1000,
+          "frames": [
+            {
+              "duration_ms": 1000,
+              "bg_color": "#000000",
+              "elements": [
+                {
+                  "type": "sprite",
+                  "value": "face_printing",
+                  "label": "",
+                  "color": "#FF6900",
+                  "x": 58,
+                  "y": 8,
+                  "size": 3
+                },
+                {
+                  "type": "datavalue",
+                  "value": "print_stats.progress",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 160,
+                  "y": 122,
+                  "size": 4
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.name",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 160,
+                  "y": 156,
+                  "size": 2,
+                  "color_key": "spool.color"
+                },
+                {
+                  "type": "datavalue",
+                  "value": "klippyface.print.used_weight",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 100,
+                  "y": 192,
+                  "size": 3
+                },
+                {
+                  "type": "datavalue",
+                  "value": "klippyface.print.used_length",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 220,
+                  "y": 192,
+                  "size": 3
+                },
+                {
+                  "type": "text",
+                  "value": "USED",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 160,
+                  "y": 222,
+                  "size": 2
                 }
               ]
             }
@@ -2107,6 +2406,158 @@
       ]
     },
     {
+      "id": "filament_tft240x320",
+      "label": "Filament · 240×320",
+      "profile": "tft240x320",
+      "sort_order": 29,
+      "sets": [
+        {
+          "label": "Loaded spool",
+          "loop_count": 0,
+          "frame_time": 1000,
+          "frames": [
+            {
+              "duration_ms": 1000,
+              "bg_color": "#000000",
+              "elements": [
+                {
+                  "type": "sprite",
+                  "value": "icon_spool",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 80,
+                  "y": 30,
+                  "size": 5,
+                  "color_key": "spool.color"
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.material",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 120,
+                  "y": 150,
+                  "size": 5
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.name",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 196,
+                  "size": 2
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.vendor",
+                  "label": "",
+                  "color": "#71717A",
+                  "x": 120,
+                  "y": 216,
+                  "size": 1
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.remaining_weight",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 120,
+                  "y": 250,
+                  "size": 3
+                },
+                {
+                  "type": "text",
+                  "value": "LEFT",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 280,
+                  "size": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "printing_filament_tft240x320",
+      "label": "Printing + filament · 240×320",
+      "profile": "tft240x320",
+      "sort_order": 30,
+      "sets": [
+        {
+          "label": "Progress and filament used",
+          "loop_count": 0,
+          "frame_time": 1000,
+          "frames": [
+            {
+              "duration_ms": 1000,
+              "bg_color": "#000000",
+              "elements": [
+                {
+                  "type": "sprite",
+                  "value": "face_printing",
+                  "label": "",
+                  "color": "#FF6900",
+                  "x": 18,
+                  "y": 30,
+                  "size": 3
+                },
+                {
+                  "type": "datavalue",
+                  "value": "print_stats.progress",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 120,
+                  "y": 150,
+                  "size": 4
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.name",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 190,
+                  "size": 2,
+                  "color_key": "spool.color"
+                },
+                {
+                  "type": "datavalue",
+                  "value": "klippyface.print.used_weight",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 60,
+                  "y": 236,
+                  "size": 3
+                },
+                {
+                  "type": "datavalue",
+                  "value": "klippyface.print.used_length",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 168,
+                  "y": 236,
+                  "size": 3
+                },
+                {
+                  "type": "text",
+                  "value": "USED",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 274,
+                  "size": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "idle_tft240x280",
       "label": "Idle · 240×280",
       "profile": "tft240x280",
@@ -2731,6 +3182,158 @@
       ]
     },
     {
+      "id": "filament_tft240x280",
+      "label": "Filament · 240×280",
+      "profile": "tft240x280",
+      "sort_order": 39,
+      "sets": [
+        {
+          "label": "Loaded spool",
+          "loop_count": 0,
+          "frame_time": 1000,
+          "frames": [
+            {
+              "duration_ms": 1000,
+              "bg_color": "#000000",
+              "elements": [
+                {
+                  "type": "sprite",
+                  "value": "icon_spool",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 80,
+                  "y": 24,
+                  "size": 5,
+                  "color_key": "spool.color"
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.material",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 120,
+                  "y": 140,
+                  "size": 5
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.name",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 180,
+                  "size": 2
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.vendor",
+                  "label": "",
+                  "color": "#71717A",
+                  "x": 120,
+                  "y": 200,
+                  "size": 1
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.remaining_weight",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 120,
+                  "y": 228,
+                  "size": 3
+                },
+                {
+                  "type": "text",
+                  "value": "LEFT",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 254,
+                  "size": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "printing_filament_tft240x280",
+      "label": "Printing + filament · 240×280",
+      "profile": "tft240x280",
+      "sort_order": 40,
+      "sets": [
+        {
+          "label": "Progress and filament used",
+          "loop_count": 0,
+          "frame_time": 1000,
+          "frames": [
+            {
+              "duration_ms": 1000,
+              "bg_color": "#000000",
+              "elements": [
+                {
+                  "type": "sprite",
+                  "value": "face_printing",
+                  "label": "",
+                  "color": "#FF6900",
+                  "x": 18,
+                  "y": 20,
+                  "size": 3
+                },
+                {
+                  "type": "datavalue",
+                  "value": "print_stats.progress",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 120,
+                  "y": 136,
+                  "size": 4
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.name",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 172,
+                  "size": 2,
+                  "color_key": "spool.color"
+                },
+                {
+                  "type": "datavalue",
+                  "value": "klippyface.print.used_weight",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 60,
+                  "y": 210,
+                  "size": 3
+                },
+                {
+                  "type": "datavalue",
+                  "value": "klippyface.print.used_length",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 168,
+                  "y": 210,
+                  "size": 3
+                },
+                {
+                  "type": "text",
+                  "value": "USED",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 244,
+                  "size": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "idle_round240",
       "label": "Idle · Round 240",
       "profile": "round240",
@@ -3347,6 +3950,158 @@
                   "x": 120,
                   "y": 166,
                   "size": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "filament_round240",
+      "label": "Filament · Round 240",
+      "profile": "round240",
+      "sort_order": 49,
+      "sets": [
+        {
+          "label": "Loaded spool",
+          "loop_count": 0,
+          "frame_time": 1000,
+          "frames": [
+            {
+              "duration_ms": 1000,
+              "bg_color": "#000000",
+              "elements": [
+                {
+                  "type": "sprite",
+                  "value": "icon_spool",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 88,
+                  "y": 26,
+                  "size": 4,
+                  "color_key": "spool.color"
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.material",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 120,
+                  "y": 116,
+                  "size": 4
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.name",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 150,
+                  "size": 2
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.vendor",
+                  "label": "",
+                  "color": "#71717A",
+                  "x": 120,
+                  "y": 166,
+                  "size": 1
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.remaining_weight",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 120,
+                  "y": 186,
+                  "size": 2
+                },
+                {
+                  "type": "text",
+                  "value": "LEFT",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 207,
+                  "size": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "printing_filament_round240",
+      "label": "Printing + filament · Round 240",
+      "profile": "round240",
+      "sort_order": 50,
+      "sets": [
+        {
+          "label": "Progress and filament used",
+          "loop_count": 0,
+          "frame_time": 1000,
+          "frames": [
+            {
+              "duration_ms": 1000,
+              "bg_color": "#000000",
+              "elements": [
+                {
+                  "type": "sprite",
+                  "value": "face_printing",
+                  "label": "",
+                  "color": "#FF6900",
+                  "x": 52,
+                  "y": 30,
+                  "size": 2
+                },
+                {
+                  "type": "datavalue",
+                  "value": "print_stats.progress",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 120,
+                  "y": 112,
+                  "size": 3
+                },
+                {
+                  "type": "datavalue",
+                  "value": "spool.name",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 142,
+                  "size": 2,
+                  "color_key": "spool.color"
+                },
+                {
+                  "type": "datavalue",
+                  "value": "klippyface.print.used_weight",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 80,
+                  "y": 174,
+                  "size": 2
+                },
+                {
+                  "type": "datavalue",
+                  "value": "klippyface.print.used_length",
+                  "label": "",
+                  "color": "#FFFFFF",
+                  "x": 160,
+                  "y": 174,
+                  "size": 2
+                },
+                {
+                  "type": "text",
+                  "value": "USED",
+                  "label": "",
+                  "color": "#A1A1AA",
+                  "x": 120,
+                  "y": 198,
+                  "size": 1
                 }
               ]
             }
