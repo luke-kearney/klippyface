@@ -27,6 +27,18 @@ static const int8_t DEFAULT_SPI_MISO = -1;
 static const int8_t DEFAULT_SPI_SCLK = 10;
 static const int8_t POWER_HOLD_PIN = -1;
 
+#elif defined(KLIPPYFACE_BOARD_WS_TOUCH_LCD128)
+// Waveshare ESP32-S3-Touch-LCD-1.28: LCD on SPI, touch/IMU on I2C. Same bus
+// pins as the LCD-1.28; its panel reset and backlight differ (RST 14, BL 2
+// against RST 12, BL 40), which is why it reports its own board name
+static const char* const BOARD_NAME = "esp32s3-ws-touch-lcd128";
+static const int8_t DEFAULT_I2C_SDA = 6;
+static const int8_t DEFAULT_I2C_SCL = 7;
+static const int8_t DEFAULT_SPI_MOSI = 11;
+static const int8_t DEFAULT_SPI_MISO = -1;
+static const int8_t DEFAULT_SPI_SCLK = 10;
+static const int8_t POWER_HOLD_PIN = -1;
+
 #else
 // Classic ESP32 dev board (VSPI and the Arduino default I2C pins)
 static const char* const BOARD_NAME = "esp32dev";

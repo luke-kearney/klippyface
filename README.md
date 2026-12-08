@@ -118,8 +118,8 @@ npm run build
 | ESP32 firmware with FreeRTOS multitasking | ✅ Done |
 | Display drivers — SH1106 (I²C OLED), HX8347D (8-bit parallel TFT) | ✅ Done — hardware-verified, see [`docs/hardware/`](docs/hardware/) |
 | Display drivers — ST7789 (SPI TFT, PSRAM frame buffer) | ✅ Done — hardware-verified on the Waveshare ESP32-S3-Touch-LCD-1.69 ([#21](https://github.com/luke-kearney/klippyface/issues/21)) |
-| Display drivers — GC9A01 round (SPI TFT, PSRAM frame buffer) | 🟨 Builds, awaiting hardware ([#29](https://github.com/luke-kearney/klippyface/issues/29)) |
-| ESP32-S3 support | ✅ Waveshare ESP32-S3-Touch-LCD-1.69 verified on hardware; ESP32-S3-LCD-1.28 builds, awaiting hardware ([#20](https://github.com/luke-kearney/klippyface/issues/20)) |
+| Display drivers — GC9A01 round (SPI TFT, PSRAM frame buffer) | ✅ Done — hardware-verified on the Waveshare ESP32-S3-Touch-LCD-1.28 ([#29](https://github.com/luke-kearney/klippyface/issues/29)) |
+| ESP32-S3 support | ✅ Waveshare ESP32-S3-Touch-LCD-1.69 and ESP32-S3-Touch-LCD-1.28 verified on hardware; the non-touch ESP32-S3-LCD-1.28 builds, awaiting hardware ([#20](https://github.com/luke-kearney/klippyface/issues/20)) |
 | Real-time Moonraker integration | ⚠️ Partial — relayed by the server: print state triggers, live progress/nozzle/bed values, connection monitoring, screen sleep. Multi-tool: active-tool nozzle keys and a key per tool, tested against the fake Moonraker only ([#22](https://github.com/luke-kearney/klippyface/issues/22)) |
 | Loaded filament from Spoolman | ⚠️ Partial — active spool and per-tool spools (`spool.*` keys) through Moonraker's `[spoolman]`; elements can take their colour from the filament. Multi-tool tested against the fake Moonraker only ([#23](https://github.com/luke-kearney/klippyface/issues/23)) |
 | Configurable animations (Groups → Sets → Frames → Elements) | ✅ Done — sprite, text and live data elements, per-frame durations, looping. Richer progress/temperature rendering planned ([#3](https://github.com/luke-kearney/klippyface/issues/3), [#4](https://github.com/luke-kearney/klippyface/issues/4)) |
@@ -259,15 +259,15 @@ known issues for every display driver and MCU that has been tested with Klippyfa
 
 | Category | Index | Verified |
 |----------|-------|----------|
-| Display drivers | [`docs/hardware/display.md`](docs/hardware/display.md) | SH1106 (I2C OLED), HX8347D (Parallel 8 TFT), ST7789 (SPI); GC9A01 (SPI, untested) |
-| MCU / dev boards | [`docs/hardware/mcu.md`](docs/hardware/mcu.md) | ESP-WROOM-32 (ESP32 DevKit V1), Waveshare ESP32-S3-Touch-LCD-1.69; Waveshare ESP32-S3-LCD-1.28 (build only) |
+| Display drivers | [`docs/hardware/display.md`](docs/hardware/display.md) | SH1106 (I2C OLED), HX8347D (Parallel 8 TFT), ST7789 (SPI), GC9A01 (SPI) |
+| MCU / dev boards | [`docs/hardware/mcu.md`](docs/hardware/mcu.md) | ESP-WROOM-32 (ESP32 DevKit V1), Waveshare ESP32-S3-Touch-LCD-1.69, Waveshare ESP32-S3-Touch-LCD-1.28; Waveshare ESP32-S3-LCD-1.28 (build only) |
 
 If you've tested a display or board not listed here, open a PR or issue with
 your wiring details and we'll add it.
 
 ## Supporting the Project
 
-Klippyface is built in spare time. If it's useful to you, you can support it through [GitHub Sponsors](https://github.com/sponsors/luke-kearney). Testing on hardware I don't have (multi-toolhead printers, the round 1.28" board) and reporting back in [Discussions](https://github.com/luke-kearney/klippyface/discussions) helps just as much.
+Klippyface is built in spare time. If it's useful to you, you can support it through [GitHub Sponsors](https://github.com/sponsors/luke-kearney). Testing on hardware I don't have (multi-toolhead printers, the non-touch round 1.28" board) and reporting back in [Discussions](https://github.com/luke-kearney/klippyface/discussions) helps just as much.
 
 ## Contributing
 
