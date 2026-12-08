@@ -33,7 +33,7 @@ The server's one connection to Moonraker (Web UI **Printer** page).
 | POST | `/api/nodes/{id}/accept` | Accept a pending node: `{ friendly_name?, preset_id? }`. `preset_id` adds a display from that board preset, `""` adds none, leaving it out adds the preset for the node's board when it has exactly one. Sends the node `refresh_config` straight away. `409` if already accepted |
 | DELETE | `/api/nodes/pending` | Remove every pending node: `{ removed }`. Boards still on reconnect and come back as pending |
 | GET | `/api/nodes/{id}` | Get node + displays + assignments |
-| PUT | `/api/nodes/{id}` | Update node: `{ friendly_name, description, sleep_after_seconds?, brightness? }`. `sleep_after_seconds` is 0 (never) to 86400; `brightness` is 0 to 100 % and dims every screen on the node. Leaving either out keeps it, changing it pushes a new config |
+| PUT | `/api/nodes/{id}` | Update node: `{ friendly_name, description, sleep_after_seconds?, sleep_mode?, sleep_brightness?, brightness? }`. `sleep_after_seconds` is 0 (never) to 86400; `sleep_mode` is `"off"` (screens off while asleep) or `"dim"` (dimmed to `sleep_brightness`, 1 to 100 %); `brightness` is 0 to 100 % and dims every screen on the node. Leaving any of them out keeps it, changing one pushes a new config |
 | DELETE | `/api/nodes/{id}` | Delete node + displays + assignments and close its WebSocket. Also how a pending node is rejected; a board still on reconnects and comes back as pending |
 | GET | `/api/ws/node/{mac}` | **WebSocket** — persistent channel for online tracking, heartbeat, config push and relayed printer state |
 | GET | `/api/nodes/{id}/displays` | List displays on node |
@@ -118,6 +118,8 @@ GET /api/config/node?mac=AA:BB:CC:DD:EE:01
     "id": "printer_face",
     "friendly_name": "Printer Face",
     "sleep_after_s": 300,
+    "sleep_mode": "off",
+    "sleep_brightness": 5,
     "displays": [
       {
         "id": "face_oled",

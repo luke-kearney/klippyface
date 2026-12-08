@@ -230,6 +230,13 @@ namespace Klippyface.Server.Data.Migrations
                     b.Property<int>("SleepAfterSeconds")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("SleepBrightness")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SleepMode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("TEXT");

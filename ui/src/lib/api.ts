@@ -83,10 +83,10 @@ export const api = {
   getNodes: () => get<Node[]>('/api/nodes'),
   getNode: (id: string) => get<Node>(`/api/nodes/${id}`),
   createNode: (d: NodeInput) => post<Node>('/api/nodes', d),
-  /** `sleepAfterSeconds` and `brightness` are left as they are when omitted. */
+  /** Everything but the name and description is left as it is when omitted. */
   updateNode: (
     id: string,
-    d: Pick<Node, 'friendlyName' | 'description'> & Partial<Pick<Node, 'sleepAfterSeconds' | 'brightness'>>,
+    d: Pick<Node, 'friendlyName' | 'description'> & Partial<Pick<Node, 'sleepAfterSeconds' | 'brightness' | 'sleepMode' | 'sleepBrightness'>>,
   ) => put<Node>(`/api/nodes/${id}`, d),
   /** Rejecting a pending node is deleting it; if it's still on, it comes back as pending. */
   deleteNode: (id: string) => del(`/api/nodes/${id}`),

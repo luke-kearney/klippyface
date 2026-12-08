@@ -533,3 +533,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** Brightness is not part of what decides a driver rebuild, so a change doesn't blink the screen. It travels as a config push, limited to one per node per 5 s, so the sliders save on release rather than while dragging. Older firmware ignores the field. Presets' `dimBrightness` (#2) is still not applied; when it is, it should be a third factor in the same product.
 
 ---
+
+## 2026-12-08: Dim sleep and wake by touch or button
+
+**Context:** Sleeping screens could only turn fully off, and only the printer or a macro could wake them. Two boards have a touch panel the firmware never used.
+
+**Decision:** `nodes.sleep_mode` (`off` or `dim`) and `nodes.sleep_brightness`. A dimmed screen keeps rendering and the node fires its own trigger, `screen:sleep`, so a sleepy face is an ordinary trigger mapping rather than a special case; the starter packs map theirs. Touch wake watches only the touch chip's interrupt pin, set per board in `Board.h`: no I2C driver, no coordinates, and no clash with a display wired to other I2C pins. A short press of BOOT wakes too, on every board; the 3 s hold stays a factory reset.
+
+**Consequences:** Touch is a wake signal only; gestures or buttons on screen would need a real touch driver. If a board's touch chip only raises its interrupt for gestures, taps won't wake it until the chip is configured over I2C. Existing displays don't get the `screen:sleep` mapping until it is picked on the node page or the starter faces are re-applied. Touch wake is set up for the Touch 1.28 only.
+
+---

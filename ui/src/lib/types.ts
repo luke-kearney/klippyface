@@ -18,6 +18,10 @@ export interface Node {
   firmwareVersion: string
   /** Seconds without a trigger or command before the screens sleep while the printer rests; 0 = never. */
   sleepAfterSeconds: number
+  /** What sleeping screens do: turn off, or dim to `sleepBrightness`. */
+  sleepMode: 'off' | 'dim'
+  /** Brightness a sleeping screen dims to, 1-100 %. */
+  sleepBrightness: number
   /** Brightness of every screen on the node, 0-100 %; each display's own brightness scales within it. */
   brightness: number
   isOnline: boolean

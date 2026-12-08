@@ -31,6 +31,10 @@ public:
 
     bool applyConfig(const struct NodeConfig& config);
 
+    // A touch or button press: wakes sleeping screens and restarts the sleep
+    // timer. Safe from any task; handled on the next tick.
+    void requestWake() { _wakeRequested = true; }
+
     const std::map<String, Sprite>* sprites() const { return &_sprites; }
     bool isReady() const { return !_slots.empty(); }
 
@@ -50,6 +54,7 @@ private:
         String              id;
         String              hardwareKey;   // see hardwareKey(); equal keys reuse the driver
         DisplayDriver*      driver = nullptr;
+        uint8_t             brightness = 100;  // percent while awake
         AnimationEngine     engine;
         const Frame*        lastRenderedFrame = nullptr;
         // Data values as last drawn, so a still frame redraws when one changes
@@ -66,8 +71,13 @@ private:
     bool _screenSaverActive = false;
     uint32_t _configVersion = 0;
     unsigned long _sleepAfterMs = 300000;  // 0 = never; from the node config
+    bool _sleepDim = false;                // asleep: dim to _sleepBrightness instead of off
+    uint8_t _sleepBrightness = 5;
+    volatile bool _wakeRequested = false;
 
     bool printerActive() const;
+    void applySleepSettings(const struct NodeConfig& config);
+    void sleep();
     void wake();
 
     void buildBootDisplay();

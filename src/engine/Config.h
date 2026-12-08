@@ -175,6 +175,8 @@ struct NodeConfig {
     String                                  node_id;
     String                                  friendly_name;
     uint32_t                                sleep_after_s   = 300;  // 0 = never
+    bool                                    sleep_dim       = false;  // asleep: dim instead of off
+    uint8_t                                 sleep_brightness = 5;     // percent, when dimming
     std::vector<DisplaySlotConfig>          displays;
     std::map<String, Group>                 library_groups;
     std::map<String, SpriteInfo>            sprites;

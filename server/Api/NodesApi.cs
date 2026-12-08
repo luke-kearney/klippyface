@@ -79,6 +79,10 @@ public static class NodesApi
                 return Results.BadRequest($"sleep_after_seconds must be 0 (never) to {NodeUpdate.MaxSleepAfterSeconds}");
             if (input.Brightness is < 0 or > 100)
                 return Results.BadRequest("brightness must be 0 to 100");
+            if (input.SleepMode is { } mode && !SleepModes.IsValid(mode))
+                return Results.BadRequest("sleep_mode must be \"off\" or \"dim\"");
+            if (input.SleepBrightness is < 1 or > 100)
+                return Results.BadRequest("sleep_brightness must be 1 to 100");
 
             node.FriendlyName = input.FriendlyName;
             node.Description = input.Description;
@@ -87,9 +91,13 @@ public static class NodesApi
             if (sleepChanged) node.SleepAfterSeconds = input.SleepAfterSeconds!.Value;
             var brightnessChanged = input.Brightness is { } brightness && brightness != node.Brightness;
             if (brightnessChanged) node.Brightness = input.Brightness!.Value;
+            var sleepStyleChanged = (input.SleepMode is { } m && m != node.SleepMode)
+                || (input.SleepBrightness is { } sb && sb != node.SleepBrightness);
+            node.SleepMode = input.SleepMode ?? node.SleepMode;
+            node.SleepBrightness = input.SleepBrightness ?? node.SleepBrightness;
             await db.SaveChangesAsync();
-            // The timeout and brightness are part of the node's config; names aren't
-            if (sleepChanged || brightnessChanged) await publisher.RefreshNodeAsync(id);
+            // Sleep and brightness settings are part of the node's config; names aren't
+            if (sleepChanged || brightnessChanged || sleepStyleChanged) await publisher.RefreshNodeAsync(id);
             return Results.Ok(node);
         });
 

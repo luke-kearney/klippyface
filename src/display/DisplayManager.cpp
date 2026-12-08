@@ -86,7 +86,8 @@ void DisplayManager::applyContent(const NodeConfig& config) {
         DisplaySlot& slot = _slots[i];
         String current = slot.engine.currentGroupId();
         configureEngine(slot, config.displays[i], config);
-        slot.driver->setBrightness(config.displays[i].brightness);
+        slot.brightness = config.displays[i].brightness;
+        slot.driver->setBrightness(slot.brightness);
         if (!_screenSaverActive && !current.isEmpty() && current != slot.engine.currentGroupId()
             && config.library_groups.count(current))
             slot.engine.switchToGroup(current);
@@ -137,6 +138,7 @@ bool DisplayManager::applyConfig(const NodeConfig& config) {
     if (sameHardware(config)) {
         Serial.printf("[%s] Displays unchanged — updating content only\n", TAG);
         applyContent(config);
+        applySleepSettings(config);
         _configVersion = config.config_version;
         _lastActivity = millis();
         _screenSaverActive = false;
@@ -237,13 +239,14 @@ bool DisplayManager::applyConfig(const NodeConfig& config) {
         }
 
         slot.hardwareKey = hardwareKey(dispConfig);
-        slot.driver->setBrightness(dispConfig.brightness);
+        slot.brightness = dispConfig.brightness;
+        slot.driver->setBrightness(slot.brightness);
         configureEngine(slot, dispConfig, config);
         _slots.push_back(slot);
     }
 
     _configVersion = config.config_version;
-    _sleepAfterMs = config.sleep_after_s * 1000UL;
+    applySleepSettings(config);
     _lastActivity = millis();
     _screenSaverActive = false;
 
@@ -261,11 +264,35 @@ bool DisplayManager::printerActive() const {
     return _printerState.online() && _printerState.text("klippyface.active") == "Yes";
 }
 
+void DisplayManager::applySleepSettings(const NodeConfig& config) {
+    _sleepAfterMs = config.sleep_after_s * 1000UL;
+    _sleepDim = config.sleep_dim;
+    _sleepBrightness = config.sleep_brightness;
+}
+
+// Off, or dimmed and still drawing: a display with a group on "screen:sleep"
+// shows it, the others keep their current face.
+void DisplayManager::sleep() {
+    for (auto& slot : _slots) {
+        if (!slot.driver) continue;
+        if (_sleepDim) {
+            slot.driver->setBrightness(min(slot.brightness, _sleepBrightness));
+            slot.engine.onTrigger("screen:sleep");
+        } else {
+            slot.driver->powerSave(true);
+        }
+    }
+    _screenSaverActive = true;
+    Serial.printf("[%s] Screen sleep (%s) after %lums inactivity\n",
+                  TAG, _sleepDim ? "dim" : "off", _sleepAfterMs);
+}
+
 void DisplayManager::wake() {
     // Restart on the current printer state's face, not whatever the wake command maps to
     String state = _printerState.text("klippyface.state");
     for (auto& slot : _slots) {
         if (slot.driver) {
+            slot.driver->setBrightness(slot.brightness);
             slot.driver->powerSave(false);
         }
         slot.engine.resetToDefault();
@@ -303,23 +330,24 @@ void DisplayManager::tickAll(uint32_t now) {
         }
     }
 
+    // A touch or button press counts as activity
+    if (_wakeRequested) {
+        _wakeRequested = false;
+        if (_screenSaverActive) wake();
+        _lastActivity = now;
+    }
+
     // Phase B — Sleep after the node's timeout, counted from the printer going to rest
     if (printerActive()) {
         _lastActivity = now;
         if (_screenSaverActive) wake();
     }
     if (!_screenSaverActive && _sleepAfterMs > 0 && (now - _lastActivity >= _sleepAfterMs)) {
-        for (auto& slot : _slots) {
-            if (slot.driver) {
-                slot.driver->powerSave(true);
-            }
-        }
-        _screenSaverActive = true;
-        Serial.printf("[%s] Screen sleep after %lums inactivity\n", TAG, _sleepAfterMs);
+        sleep();
     }
 
-    // Phase C — Render (skip if sleeping)
-    if (_screenSaverActive) return;
+    // Phase C — Render (skip while the screens are off; dimmed ones keep drawing)
+    if (_screenSaverActive && !_sleepDim) return;
 
     for (auto& slot : _slots) {
         if (!slot.driver) continue;

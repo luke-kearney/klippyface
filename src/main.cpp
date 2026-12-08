@@ -142,14 +142,44 @@ void serverClientTask(void *pvParameters) {
 }
 
 // -------------------------------------------------------------------
-// GPIO Monitor Task (Core 0) — factory reset on 3s BOOT button hold
+// GPIO Monitor Task (Core 0) — BOOT button: short press wakes the screens,
+// 3s hold is a factory reset. A touch (boards with a touch panel) wakes too.
 // -------------------------------------------------------------------
+static volatile bool touchSeen = false;
+
+static void IRAM_ATTR onTouchInterrupt() {
+    touchSeen = true;
+}
+
 void gpioMonitorTask(void *pvParameters) {
     pinMode(BOOT_BUTTON_PIN, INPUT_PULLUP);
     unsigned long pressStart = 0;
     bool wasPressed = false;
+    bool touchLogged = false;
+
+    if (TOUCH_INT_PIN >= 0) {
+        if (TOUCH_RST_PIN >= 0) {
+            pinMode(TOUCH_RST_PIN, OUTPUT);
+            digitalWrite(TOUCH_RST_PIN, LOW);
+            vTaskDelay(pdMS_TO_TICKS(10));
+            digitalWrite(TOUCH_RST_PIN, HIGH);
+            vTaskDelay(pdMS_TO_TICKS(50));
+        }
+        pinMode(TOUCH_INT_PIN, INPUT_PULLUP);
+        attachInterrupt(digitalPinToInterrupt(TOUCH_INT_PIN), onTouchInterrupt, FALLING);
+        Serial.printf("[BOOT] Touch wake on GPIO%d\n", TOUCH_INT_PIN);
+    }
 
     for (;;) {
+        if (touchSeen) {
+            touchSeen = false;
+            displayManager.requestWake();
+            if (!touchLogged) {
+                touchLogged = true;
+                Serial.println("[BOOT] First touch seen");
+            }
+        }
+
         bool isPressed = (digitalRead(BOOT_BUTTON_PIN) == LOW);
 
         if (isPressed && !wasPressed) {
@@ -161,6 +191,10 @@ void gpioMonitorTask(void *pvParameters) {
             Serial.println("[BOOT] GPIO0 held 3s — factory reset");
             Settings::clear();
             ESP.restart();
+        }
+
+        if (!isPressed && wasPressed && (millis() - pressStart >= 30)) {
+            displayManager.requestWake();
         }
 
         wasPressed = isPressed;
