@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Monitor, Pencil, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Slider } from '@/components/ui/slider'
 import { Textarea } from '@/components/ui/textarea'
 import {
   ConfirmDelete,
@@ -19,7 +20,7 @@ import {
   OnlineBadge,
   relativeTime,
 } from '@/components/common'
-import { DisplayDialog, busSummary } from '@/components/DisplayDialog'
+import { DisplayDialog, busSummary, parseBus } from '@/components/DisplayDialog'
 import { SetPlayer } from '@/components/DisplayPreview'
 import { keys, useApiMutation, useGroups, useNode, useSpriteBitmaps } from '@/hooks/queries'
 import { api } from '@/lib/api'
@@ -128,6 +129,42 @@ function sleepLabel(seconds: number) {
   return SLEEP_OPTIONS.find((o) => o.value === seconds)?.label ?? `${seconds} seconds`
 }
 
+/** A 5-100 % slider that follows the saved value and reports only when released, so a drag is one save. */
+function BrightnessSlider({
+  value,
+  onCommit,
+  disabled,
+  note,
+  label,
+}: {
+  value: number
+  onCommit: (v: number) => void
+  disabled?: boolean
+  /** Shown after the percentage, e.g. what it works out to on screen. */
+  note?: ReactNode
+  label: string
+}) {
+  const [live, setLive] = useState(value)
+  useEffect(() => setLive(value), [value])
+  return (
+    <div className="flex h-9 items-center gap-3">
+      <Slider
+        aria-label={label}
+        min={5}
+        max={100}
+        step={5}
+        value={[live]}
+        disabled={disabled}
+        onValueChange={([v]) => setLive(v)}
+        onValueCommit={([v]) => v !== value && onCommit(v)}
+      />
+      <span className="shrink-0 text-right font-mono text-sm whitespace-nowrap">
+        {live}%{note}
+      </span>
+    </div>
+  )
+}
+
 function NodeDetailsCard({ node }: { node: Node }) {
   const [name, setName] = useState(node.friendlyName)
   const [description, setDescription] = useState(node.description)
@@ -148,6 +185,13 @@ function NodeDetailsCard({ node }: { node: Node }) {
     invalidate: [keys.nodes],
     success: 'Saved',
   })
+  // Saved on release, on its own: the name and description being edited are left alone
+  const saveBrightness = useApiMutation(
+    (brightness: number) =>
+      api.updateNode(node.id, { friendlyName: node.friendlyName, description: node.description, brightness }),
+    { invalidate: [keys.nodes] },
+  )
+  const displayCount = node.displays?.length ?? 0
 
   return (
     <Card className="h-fit">
@@ -181,6 +225,16 @@ function NodeDetailsCard({ node }: { node: Node }) {
                 ))}
               </SelectContent>
             </Select>
+          </Field>
+          <Field
+            label="Brightness"
+            hint={
+              displayCount > 1
+                ? 'Dims every screen on this node. Each display\'s own brightness is a share of this.'
+                : 'Applies when you release the slider.'
+            }
+          >
+            <BrightnessSlider label="Node brightness" value={node.brightness} onCommit={(v) => saveBrightness.mutate(v)} />
           </Field>
           <Button type="submit" variant={dirty ? "default" : "secondary"} disabled={!dirty || save.isPending} className="justify-self-start">
             <Save /> {dirty ? 'Save' : 'Saved'}
@@ -254,6 +308,26 @@ function DisplayCard({ node, display, assignment }: { node: Node; display: NodeD
     invalidate: [keys.node(node.id), keys.nodes],
     success: 'Display removed',
   })
+  const saveBrightness = useApiMutation((v: number) => api.setDisplayBrightness(node.id, display.id, v), {
+    invalidate: [keys.node(node.id)],
+  })
+  const saveRotation = useApiMutation(
+    (rotation: number) => {
+      const { id: _id, nodeId: _nodeId, brightness: _brightness, ...rest } = display
+      return api.updateDisplay(node.id, display.id, { ...rest, rotation })
+    },
+    { invalidate: [keys.node(node.id)], success: 'Rotation saved — the screen restarts' },
+  )
+
+  // A node's only display follows the node's slider; panels without a backlight pin can't dim at all
+  const onlyDisplay = (node.displays?.length ?? 0) <= 1
+  const canDim = display.busType === 'i2c' || Number(parseBus(display.busConfig).bl ?? -1) >= 0
+  const onScreen = Math.round((node.brightness * display.brightness) / 100)
+  const brightnessHint = !canDim
+    ? 'This display has no backlight pin (BL) set, so it can\'t be dimmed.'
+    : onlyDisplay
+      ? 'The only display on this node: use the node\'s brightness under Details.'
+      : 'A share of the node\'s brightness. Applies when you release the slider.'
 
   const groupSelect = (value: string, onChange: (v: string) => void, placeholder: string) => (
     <Select value={value || NONE} onValueChange={(v) => onChange(v === NONE ? '' : v)}>
@@ -315,6 +389,39 @@ function DisplayCard({ node, display, assignment }: { node: Node; display: NodeD
       </CardHeader>
       <CardContent className="grid gap-6 md:grid-cols-[minmax(0,1fr)_260px]">
         <div className="grid min-w-0 gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
+            <Field label="Brightness" hint={brightnessHint}>
+              <BrightnessSlider
+                label={`${display.label || 'Display'} brightness`}
+                value={onlyDisplay ? node.brightness : display.brightness}
+                disabled={onlyDisplay || !canDim}
+                onCommit={(v) => saveBrightness.mutate(v)}
+                note={
+                  !onlyDisplay && canDim && node.brightness < 100 ? (
+                    <span className="text-muted-foreground"> → {onScreen}%</span>
+                  ) : undefined
+                }
+              />
+            </Field>
+            <Field label="Rotation">
+              <Select
+                value={String(display.rotation)}
+                onValueChange={(v) => saveRotation.mutate(Number(v))}
+                disabled={saveRotation.isPending}
+              >
+                <SelectTrigger className="w-full" aria-label="Rotation">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[0, 1, 2, 3].map((r) => (
+                    <SelectItem key={r} value={String(r)}>
+                      {r * 90}°
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
           <Field label="Default animation" hint="Shown at start-up, and for any printer state below without a group of its own.">
             {groupSelect(defaultGroup, setDefaultGroup, 'None')}
           </Field>

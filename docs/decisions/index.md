@@ -523,3 +523,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** One more binary per release and CI build, and the user has to pick the right round board in the flasher; the wrong one gives a black screen, fixed by picking the other preset or reflashing. `Board.h` still holds bus fallbacks only: the built-in default display (driver, pins, size) each Waveshare build needs for pre-config screens comes with #26. The Touch board's display is verified on hardware, first with these pins on the 0.8.0 `esp32s3-ws-lcd128` build and then on the new build; the touch panel and the non-touch board's pins are not.
 
 ---
+
+## 2026-12-08: Brightness is node × display, worked out by the server
+
+**Context:** Screens could only be fully on or off. A node can drive more than one display, so brightness is wanted for the node as a whole and for each display within it.
+
+**Decision:** `nodes.brightness` and `node_displays.brightness`, both 0-100 %. The server multiplies them and sends one `brightness` per display in the node config (node 50, display 50 → 25), so the firmware only applies a number. A node's only display follows the node's value alone, and the Web UI disables that display's slider. The display's value has its own endpoint so saving the display dialog can't reset it. Firmware dims a `bl` pin by PWM and the SH1106 by contrast; a panel without a backlight pin (the HX8347D shield) can't dim.
+
+**Consequences:** Brightness is not part of what decides a driver rebuild, so a change doesn't blink the screen. It travels as a config push, limited to one per node per 5 s, so the sliders save on release rather than while dragging. Older firmware ignores the field. Presets' `dimBrightness` (#2) is still not applied; when it is, it should be a third factor in the same product.
+
+---

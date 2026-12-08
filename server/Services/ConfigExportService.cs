@@ -146,6 +146,7 @@ public class ConfigExportService
                 ["width"] = display.Width,
                 ["height"] = display.Height,
                 ["rotation"] = display.Rotation,
+                ["brightness"] = NodeDisplay.EffectiveBrightness(node.Brightness, display.Brightness, node.Displays.Count),
             });
         }
 

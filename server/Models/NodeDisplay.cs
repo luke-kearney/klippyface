@@ -15,6 +15,21 @@ public class NodeDisplay
     public int Rotation { get; set; } = 0;
     public int SortOrder { get; set; } = 0;
 
+    /// <summary>This display's brightness, 0-100 %, as a share of the node's. See <see cref="EffectiveBrightness"/>.</summary>
+    public int Brightness { get; set; } = 100;
+
+    /// <summary>
+    /// What a node drives a display at: the node's brightness scaled by the display's
+    /// (node 50 %, display 50 % → 25 %). A node's only display follows the node alone,
+    /// since the Web UI offers just the node's slider then.
+    /// </summary>
+    public static int EffectiveBrightness(int nodeBrightness, int displayBrightness, int displayCount)
+    {
+        var node = Math.Clamp(nodeBrightness, 0, 100);
+        if (displayCount <= 1) return node;
+        return (int)Math.Round(node * Math.Clamp(displayBrightness, 0, 100) / 100.0, MidpointRounding.AwayFromZero);
+    }
+
     [JsonIgnore]
     public Node Node { get; set; } = null!;
 

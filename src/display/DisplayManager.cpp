@@ -86,6 +86,7 @@ void DisplayManager::applyContent(const NodeConfig& config) {
         DisplaySlot& slot = _slots[i];
         String current = slot.engine.currentGroupId();
         configureEngine(slot, config.displays[i], config);
+        slot.driver->setBrightness(config.displays[i].brightness);
         if (!_screenSaverActive && !current.isEmpty() && current != slot.engine.currentGroupId()
             && config.library_groups.count(current))
             slot.engine.switchToGroup(current);
@@ -123,11 +124,11 @@ void DisplayManager::configureEngine(DisplaySlot& slot, const DisplaySlotConfig&
 
     slot.engine.configure(usedGroups, defaultGroup, dispConfig.triggers);
 
-    Serial.printf("[%s] Display '%s': %s %dx%d, %u groups\n",
+    Serial.printf("[%s] Display '%s': %s %dx%d, %u groups, brightness %u%%\n",
                   TAG, slot.id.c_str(),
                   dispConfig.driver_type.c_str(),
                   dispConfig.width, dispConfig.height,
-                  (unsigned)usedGroups.size());
+                  (unsigned)usedGroups.size(), dispConfig.brightness);
 }
 
 bool DisplayManager::applyConfig(const NodeConfig& config) {
@@ -236,6 +237,7 @@ bool DisplayManager::applyConfig(const NodeConfig& config) {
         }
 
         slot.hardwareKey = hardwareKey(dispConfig);
+        slot.driver->setBrightness(dispConfig.brightness);
         configureEngine(slot, dispConfig, config);
         _slots.push_back(slot);
     }

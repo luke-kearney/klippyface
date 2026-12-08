@@ -199,6 +199,9 @@ namespace Klippyface.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Brightness")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -246,6 +249,9 @@ namespace Klippyface.Server.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Brightness")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("BusConfig")
                         .IsRequired()

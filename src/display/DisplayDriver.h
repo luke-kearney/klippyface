@@ -11,6 +11,8 @@ public:
     // -- Lifecycle --------------------------------------------------------
     virtual bool init() = 0;
     virtual void powerSave(bool enable) = 0;
+    // 0-100 %. Drivers that can't dim (no backlight pin) keep the default.
+    virtual void setBrightness(uint8_t percent) { (void)percent; }
 
     // -- Info -------------------------------------------------------------
     virtual int16_t  width() const = 0;

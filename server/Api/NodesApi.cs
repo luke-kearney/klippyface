@@ -77,15 +77,19 @@ public static class NodesApi
             if (node is null) return Results.NotFound();
             if (input.SleepAfterSeconds is < 0 or > NodeUpdate.MaxSleepAfterSeconds)
                 return Results.BadRequest($"sleep_after_seconds must be 0 (never) to {NodeUpdate.MaxSleepAfterSeconds}");
+            if (input.Brightness is < 0 or > 100)
+                return Results.BadRequest("brightness must be 0 to 100");
 
             node.FriendlyName = input.FriendlyName;
             node.Description = input.Description;
             node.UpdatedAt = DateTime.UtcNow;
             var sleepChanged = input.SleepAfterSeconds is { } sleep && sleep != node.SleepAfterSeconds;
             if (sleepChanged) node.SleepAfterSeconds = input.SleepAfterSeconds!.Value;
+            var brightnessChanged = input.Brightness is { } brightness && brightness != node.Brightness;
+            if (brightnessChanged) node.Brightness = input.Brightness!.Value;
             await db.SaveChangesAsync();
-            // The timeout is part of the node's config; names aren't
-            if (sleepChanged) await publisher.RefreshNodeAsync(id);
+            // The timeout and brightness are part of the node's config; names aren't
+            if (sleepChanged || brightnessChanged) await publisher.RefreshNodeAsync(id);
             return Results.Ok(node);
         });
 
@@ -138,6 +142,7 @@ public static class NodesApi
             if (node is null) return Results.NotFound("Node not found");
 
             display.NodeId = nodeId;
+            display.Brightness = Math.Clamp(display.Brightness, 0, 100);
             await registry.AddDisplayAsync(display);
             await db.SaveChangesAsync();
             await publisher.RefreshNodeAsync(nodeId);
@@ -169,6 +174,7 @@ public static class NodesApi
             return Results.Ok(assignment);
         });
 
+        // Brightness has its own endpoint (below), so saving the display dialog can't reset it
         displays.MapPut("/{displayId}", async (KlippyfaceDbContext db, string nodeId, string displayId, NodeDisplay input, NodePublisher publisher) =>
         {
             var display = await db.NodeDisplays
@@ -185,6 +191,22 @@ public static class NodesApi
             display.SortOrder = input.SortOrder;
             await db.SaveChangesAsync();
             await publisher.RefreshNodeAsync(nodeId);
+            return Results.Ok(display);
+        });
+
+        displays.MapPut("/{displayId}/brightness", async (KlippyfaceDbContext db, string nodeId, string displayId, BrightnessUpdate input, NodePublisher publisher) =>
+        {
+            if (input.Brightness is < 0 or > 100) return Results.BadRequest("brightness must be 0 to 100");
+            var display = await db.NodeDisplays
+                .FirstOrDefaultAsync(d => d.Id == displayId && d.NodeId == nodeId);
+            if (display is null) return Results.NotFound();
+
+            if (display.Brightness != input.Brightness)
+            {
+                display.Brightness = input.Brightness;
+                await db.SaveChangesAsync();
+                await publisher.RefreshNodeAsync(nodeId);
+            }
             return Results.Ok(display);
         });
 

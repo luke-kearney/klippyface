@@ -125,6 +125,7 @@ npm run build
 | Configurable animations (Groups → Sets → Frames → Elements) | ✅ Done — sprite, text and live data elements, per-frame durations, looping. Richer progress/temperature rendering planned ([#3](https://github.com/luke-kearney/klippyface/issues/3), [#4](https://github.com/luke-kearney/klippyface/issues/4)) |
 | Starter faces for every printer state | ✅ Done — imported on first run, or from the Groups page; sized packs for 320×240, 240×320, 240×280 and round 240×240 colour displays ([#32](https://github.com/luke-kearney/klippyface/issues/32)) |
 | Display chip temperature | ✅ Nodes page and `node.chip.temperature` data key. Hardware-verified: the classic ESP32 reports "not supported", the ESP32-S3 a reading ([#58](https://github.com/luke-kearney/klippyface/issues/58)) |
+| Display brightness and rotation | 🟨 Brightness per node and per display (a display's is a share of its node's), rotation in 90° steps, both on the node page. Dims the backlight on the Waveshare boards and the contrast on the SH1106; the dimming itself isn't confirmed on hardware yet |
 | Klipper GCODE macro integration | ⚠️ Partial — `DISPLAY_FACE` switches group/set, `node=` targets one node; alerts not yet |
 | Presets (night mode, schedules) | ⚠️ Partial — editable in the Web UI, not yet applied to nodes ([#2](https://github.com/luke-kearney/klippyface/issues/2)) |
 | .NET 10 companion server with SQLite | ✅ Done — full CRUD API + per-node config export |
