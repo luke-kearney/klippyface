@@ -40,6 +40,13 @@ void Sh1106Driver::powerSave(bool enable) {
     _display->oled_command(enable ? 0xAE : 0xAF);
 }
 
+// The panel's contrast is its only brightness control; 100 % is the library's default (0xFF).
+void Sh1106Driver::setBrightness(uint8_t percent) {
+    if (!_display) return;
+    if (percent > 100) percent = 100;
+    _display->setContrast(255 * percent / 100);
+}
+
 int16_t Sh1106Driver::width() const {
     return _display ? _display->width() : _width;
 }

@@ -42,6 +42,9 @@ bool DisplayManager::begin() {
 
 // Arduino_GFX panels set up their own SPI host and pins; a shared SPI.begin()
 // would only fight them for the same peripheral.
+// How long a scrolling data value stays on each character
+static const uint32_t SCROLL_STEP_MS = 300;
+
 static bool driverOwnsBus(const String& driverType) {
     return driverType == "st7789" || driverType == "gc9a01";
 }
@@ -86,6 +89,8 @@ void DisplayManager::applyContent(const NodeConfig& config) {
         DisplaySlot& slot = _slots[i];
         String current = slot.engine.currentGroupId();
         configureEngine(slot, config.displays[i], config);
+        slot.brightness = config.displays[i].brightness;
+        slot.driver->setBrightness(slot.brightness);
         if (!_screenSaverActive && !current.isEmpty() && current != slot.engine.currentGroupId()
             && config.library_groups.count(current))
             slot.engine.switchToGroup(current);
@@ -123,11 +128,11 @@ void DisplayManager::configureEngine(DisplaySlot& slot, const DisplaySlotConfig&
 
     slot.engine.configure(usedGroups, defaultGroup, dispConfig.triggers);
 
-    Serial.printf("[%s] Display '%s': %s %dx%d, %u groups\n",
+    Serial.printf("[%s] Display '%s': %s %dx%d, %u groups, brightness %u%%\n",
                   TAG, slot.id.c_str(),
                   dispConfig.driver_type.c_str(),
                   dispConfig.width, dispConfig.height,
-                  (unsigned)usedGroups.size());
+                  (unsigned)usedGroups.size(), dispConfig.brightness);
 }
 
 bool DisplayManager::applyConfig(const NodeConfig& config) {
@@ -136,6 +141,7 @@ bool DisplayManager::applyConfig(const NodeConfig& config) {
     if (sameHardware(config)) {
         Serial.printf("[%s] Displays unchanged — updating content only\n", TAG);
         applyContent(config);
+        applySleepSettings(config);
         _configVersion = config.config_version;
         _lastActivity = millis();
         _screenSaverActive = false;
@@ -236,12 +242,14 @@ bool DisplayManager::applyConfig(const NodeConfig& config) {
         }
 
         slot.hardwareKey = hardwareKey(dispConfig);
+        slot.brightness = dispConfig.brightness;
+        slot.driver->setBrightness(slot.brightness);
         configureEngine(slot, dispConfig, config);
         _slots.push_back(slot);
     }
 
     _configVersion = config.config_version;
-    _sleepAfterMs = config.sleep_after_s * 1000UL;
+    applySleepSettings(config);
     _lastActivity = millis();
     _screenSaverActive = false;
 
@@ -259,11 +267,35 @@ bool DisplayManager::printerActive() const {
     return _printerState.online() && _printerState.text("klippyface.active") == "Yes";
 }
 
+void DisplayManager::applySleepSettings(const NodeConfig& config) {
+    _sleepAfterMs = config.sleep_after_s * 1000UL;
+    _sleepDim = config.sleep_dim;
+    _sleepBrightness = config.sleep_brightness;
+}
+
+// Off, or dimmed and still drawing: a display with a group on "screen:sleep"
+// shows it, the others keep their current face.
+void DisplayManager::sleep() {
+    for (auto& slot : _slots) {
+        if (!slot.driver) continue;
+        if (_sleepDim) {
+            slot.driver->setBrightness(min(slot.brightness, _sleepBrightness));
+            slot.engine.onTrigger("screen:sleep");
+        } else {
+            slot.driver->powerSave(true);
+        }
+    }
+    _screenSaverActive = true;
+    Serial.printf("[%s] Screen sleep (%s) after %lums inactivity\n",
+                  TAG, _sleepDim ? "dim" : "off", _sleepAfterMs);
+}
+
 void DisplayManager::wake() {
     // Restart on the current printer state's face, not whatever the wake command maps to
     String state = _printerState.text("klippyface.state");
     for (auto& slot : _slots) {
         if (slot.driver) {
+            slot.driver->setBrightness(slot.brightness);
             slot.driver->powerSave(false);
         }
         slot.engine.resetToDefault();
@@ -301,23 +333,24 @@ void DisplayManager::tickAll(uint32_t now) {
         }
     }
 
+    // A touch or button press counts as activity
+    if (_wakeRequested) {
+        _wakeRequested = false;
+        if (_screenSaverActive) wake();
+        _lastActivity = now;
+    }
+
     // Phase B — Sleep after the node's timeout, counted from the printer going to rest
     if (printerActive()) {
         _lastActivity = now;
         if (_screenSaverActive) wake();
     }
     if (!_screenSaverActive && _sleepAfterMs > 0 && (now - _lastActivity >= _sleepAfterMs)) {
-        for (auto& slot : _slots) {
-            if (slot.driver) {
-                slot.driver->powerSave(true);
-            }
-        }
-        _screenSaverActive = true;
-        Serial.printf("[%s] Screen sleep after %lums inactivity\n", TAG, _sleepAfterMs);
+        sleep();
     }
 
-    // Phase C — Render (skip if sleeping)
-    if (_screenSaverActive) return;
+    // Phase C — Render (skip while the screens are off; dimmed ones keep drawing)
+    if (_screenSaverActive && !_sleepDim) return;
 
     for (auto& slot : _slots) {
         if (!slot.driver) continue;
@@ -335,15 +368,21 @@ void DisplayManager::tickAll(uint32_t now) {
             values = dataValues(*frame);
             redraw = redraw || values != slot.lastValues;
         }
+        // A value too long for its line scrolls: redraw on every step
+        uint32_t scrollStep = now / SCROLL_STEP_MS;
+        bool valuesRead = redraw || !values.empty();
+        redraw = redraw || (slot.scrolls && scrollStep != slot.scrollStep);
 
         if (redraw) {
             for (uint8_t band = 0; band < slot.driver->bandCount(); band++) {
                 slot.driver->beginBand(band);
-                renderFrame(*frame, *slot.driver, &_sprites, &_printerState);
+                renderFrame(*frame, *slot.driver, &_sprites, &_printerState, scrollStep);
                 slot.driver->show();
             }
             slot.lastRenderedFrame = frame;
-            slot.lastValues = std::move(values);
+            if (valuesRead) slot.lastValues = std::move(values);
+            slot.scrolls = frameScrolls(*frame, *slot.driver, &_printerState);
+            slot.scrollStep = scrollStep;
         }
     }
 }
@@ -353,6 +392,9 @@ std::vector<String> DisplayManager::dataValues(const Frame& frame) const {
     for (const auto& element : frame.elements) {
         if (element.type == FrameElement::DataValue) {
             values.push_back(_printerState.resolve(element.value));
+        }
+        if (element.colorKey.length() > 0) {
+            values.push_back(_printerState.text(element.colorKey));
         }
     }
     return values;

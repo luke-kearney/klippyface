@@ -19,6 +19,9 @@ public static class BoardPresets
         new("esp32s3-ws-lcd128", "Waveshare ESP32-S3-LCD-1.28 (GC9A01 240×240 round)", "esp32s3-ws-lcd128",
             "gc9a01", "spi", 240, 240, 0,
             """{"sclk":10,"mosi":11,"dc":8,"cs":9,"rst":12,"bl":40,"ips":true}"""),
+        new("esp32s3-ws-touch-lcd128", "Waveshare ESP32-S3-Touch-LCD-1.28 (GC9A01 240×240 round)", "esp32s3-ws-touch-lcd128",
+            "gc9a01", "spi", 240, 240, 0,
+            """{"sclk":10,"mosi":11,"dc":8,"cs":9,"rst":14,"bl":2,"ips":true}"""),
     ];
 
     public static BoardPreset? Find(string id) => All.FirstOrDefault(p => p.Id == id);

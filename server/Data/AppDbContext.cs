@@ -25,6 +25,9 @@ public class KlippyfaceDbContext : DbContext
         {
             entity.HasIndex(e => e.MacAddress).IsUnique();
             entity.Property(e => e.Status).HasConversion<string>();
+            entity.Ignore(e => e.ChipTemperature);
+            entity.Ignore(e => e.ChipTemperatureSupported);
+            entity.Ignore(e => e.FirmwareUpdateAvailable);
         });
 
         modelBuilder.Entity<NodeDisplay>(entity =>

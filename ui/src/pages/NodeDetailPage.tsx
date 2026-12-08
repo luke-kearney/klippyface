@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { Monitor, Pencil, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
@@ -6,19 +6,22 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Slider } from '@/components/ui/slider'
 import { Textarea } from '@/components/ui/textarea'
 import {
   ConfirmDelete,
   EmptyState,
   ErrorState,
   Field,
+  FirmwareUpdateBadge,
+  ChipTemp,
   Loading,
   Page,
   PageHeader,
   OnlineBadge,
   relativeTime,
 } from '@/components/common'
-import { DisplayDialog, busSummary } from '@/components/DisplayDialog'
+import { DisplayDialog, busSummary, parseBus } from '@/components/DisplayDialog'
 import { SetPlayer } from '@/components/DisplayPreview'
 import { keys, useApiMutation, useGroups, useNode, useSpriteBitmaps } from '@/hooks/queries'
 import { api } from '@/lib/api'
@@ -52,6 +55,7 @@ export function NodeDetailPage() {
           <span className="flex items-center gap-3">
             {node.friendlyName || 'Unnamed node'}
             <OnlineBadge online={node.isOnline} />
+            <FirmwareUpdateBadge node={node} />
           </span>
         }
         description={
@@ -63,6 +67,11 @@ export function NodeDetailPage() {
               </>
             )}
             {node.firmwareVersion && <> · fw {node.firmwareVersion}</>}
+            {(node.chipTemperature != null || node.chipTemperatureSupported === false) && (
+              <>
+                {' '}· <ChipTemp node={node} />
+              </>
+            )}
           </>
         }
         actions={
@@ -122,26 +131,85 @@ function sleepLabel(seconds: number) {
   return SLEEP_OPTIONS.find((o) => o.value === seconds)?.label ?? `${seconds} seconds`
 }
 
+/** A 5-100 % slider that follows the saved value and reports only when released, so a drag is one save. */
+function BrightnessSlider({
+  value,
+  onCommit,
+  disabled,
+  note,
+  label,
+}: {
+  value: number
+  onCommit: (v: number) => void
+  disabled?: boolean
+  /** Shown after the percentage, e.g. what it works out to on screen. */
+  note?: ReactNode
+  label: string
+}) {
+  const [live, setLive] = useState(value)
+  useEffect(() => setLive(value), [value])
+  return (
+    <div className="flex h-9 items-center gap-3">
+      <Slider
+        aria-label={label}
+        min={5}
+        max={100}
+        step={5}
+        value={[live]}
+        disabled={disabled}
+        onValueChange={([v]) => setLive(v)}
+        onValueCommit={([v]) => v !== value && onCommit(v)}
+      />
+      <span className="shrink-0 text-right font-mono text-sm whitespace-nowrap">
+        {live}%{note}
+      </span>
+    </div>
+  )
+}
+
 function NodeDetailsCard({ node }: { node: Node }) {
   const [name, setName] = useState(node.friendlyName)
   const [description, setDescription] = useState(node.description)
   const [sleepAfter, setSleepAfter] = useState(node.sleepAfterSeconds)
+  const [sleepMode, setSleepMode] = useState(node.sleepMode)
+  const [sleepBrightness, setSleepBrightness] = useState(node.sleepBrightness)
   useEffect(() => {
     setName(node.friendlyName)
     setDescription(node.description)
     setSleepAfter(node.sleepAfterSeconds)
-  }, [node.friendlyName, node.description, node.sleepAfterSeconds])
-  const dirty = name !== node.friendlyName || description !== node.description || sleepAfter !== node.sleepAfterSeconds
+    setSleepMode(node.sleepMode)
+    setSleepBrightness(node.sleepBrightness)
+  }, [node.friendlyName, node.description, node.sleepAfterSeconds, node.sleepMode, node.sleepBrightness])
+  const dirty =
+    name !== node.friendlyName ||
+    description !== node.description ||
+    sleepAfter !== node.sleepAfterSeconds ||
+    sleepMode !== node.sleepMode ||
+    sleepBrightness !== node.sleepBrightness
   // Keep a value set outside these choices (e.g. through the API) selectable
   const sleepOptions = SLEEP_OPTIONS.some((o) => o.value === node.sleepAfterSeconds)
     ? SLEEP_OPTIONS
     : [...SLEEP_OPTIONS, { value: node.sleepAfterSeconds, label: sleepLabel(node.sleepAfterSeconds) }]
 
   const save = useApiMutation(
-    () => api.updateNode(node.id, { friendlyName: name.trim(), description, sleepAfterSeconds: sleepAfter }), {
+    () =>
+      api.updateNode(node.id, {
+        friendlyName: name.trim(),
+        description,
+        sleepAfterSeconds: sleepAfter,
+        sleepMode,
+        sleepBrightness,
+      }), {
     invalidate: [keys.nodes],
     success: 'Saved',
   })
+  // Saved on release, on its own: the name and description being edited are left alone
+  const saveBrightness = useApiMutation(
+    (brightness: number) =>
+      api.updateNode(node.id, { friendlyName: node.friendlyName, description: node.description, brightness }),
+    { invalidate: [keys.nodes] },
+  )
+  const displayCount = node.displays?.length ?? 0
 
   return (
     <Card className="h-fit">
@@ -162,7 +230,7 @@ function NodeDetailsCard({ node }: { node: Node }) {
           <Field label="Description">
             <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
           </Field>
-          <Field label="Screen sleep" hint="Turns the screens off after this long without a state change while the printer is idle or finished. They stay on while printing, paused, heating, busy or in error.">
+          <Field label="Screen sleep" hint="The screens sleep after this long without a state change while the printer is idle or finished. They stay on while printing, paused, heating, busy or in error. A touch (on touch boards) or a short press of BOOT wakes them.">
             <Select value={String(sleepAfter)} onValueChange={(v) => setSleepAfter(Number(v))}>
               <SelectTrigger className="w-full">
                 <SelectValue />
@@ -176,6 +244,49 @@ function NodeDetailsCard({ node }: { node: Node }) {
               </SelectContent>
             </Select>
           </Field>
+          {sleepAfter !== 0 && (
+            <Field
+              label="When asleep"
+              hint={
+                sleepMode === 'dim'
+                  ? 'Dimmed screens keep drawing, and show the group on a display\'s "Asleep" trigger if it has one. Prefer Screen off on OLEDs: they barely dim and a still image can burn in.'
+                  : undefined
+              }
+            >
+              <Select value={sleepMode} onValueChange={(v) => setSleepMode(v as Node['sleepMode'])}>
+                <SelectTrigger className="w-full" aria-label="When asleep">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="off">Screen off</SelectItem>
+                  <SelectItem value="dim">Dim the screen</SelectItem>
+                </SelectContent>
+              </Select>
+              {sleepMode === 'dim' && (
+                <div className="flex h-9 items-center gap-3">
+                  <Slider
+                    aria-label="Brightness while asleep"
+                    min={1}
+                    max={30}
+                    step={1}
+                    value={[Math.min(sleepBrightness, 30)]}
+                    onValueChange={([v]) => setSleepBrightness(v)}
+                  />
+                  <span className="shrink-0 font-mono text-sm">{sleepBrightness}%</span>
+                </div>
+              )}
+            </Field>
+          )}
+          <Field
+            label="Brightness"
+            hint={
+              displayCount > 1
+                ? 'Dims every screen on this node. Each display\'s own brightness is a share of this.'
+                : 'Applies when you release the slider.'
+            }
+          >
+            <BrightnessSlider label="Node brightness" value={node.brightness} onCommit={(v) => saveBrightness.mutate(v)} />
+          </Field>
           <Button type="submit" variant={dirty ? "default" : "secondary"} disabled={!dirty || save.isPending} className="justify-self-start">
             <Save /> {dirty ? 'Save' : 'Saved'}
           </Button>
@@ -185,7 +296,7 @@ function NodeDetailsCard({ node }: { node: Node }) {
   )
 }
 
-/** Printer states the server works out (klippyface.state), in the order a print goes through them. */
+/** Printer states the server works out (klippyface.state), in the order a print goes through them, then the node's own. */
 const TRIGGERS: { key: string; label: string; dot: string }[] = [
   { key: 'state:idle', label: 'Idle', dot: 'bg-state-idle' },
   { key: 'state:busy', label: 'Busy (homing, macros)', dot: 'bg-state-busy' },
@@ -195,6 +306,8 @@ const TRIGGERS: { key: string; label: string; dot: string }[] = [
   { key: 'state:complete', label: 'Complete', dot: 'bg-state-complete' },
   { key: 'state:cancelled', label: 'Cancelled', dot: 'bg-state-cancelled' },
   { key: 'state:error', label: 'Error', dot: 'bg-state-error' },
+  // Fired by the node itself when its screens sleep in "dim" mode
+  { key: 'screen:sleep', label: 'Asleep (dimmed)', dot: 'bg-muted-foreground' },
 ]
 const NONE = '__none__'
 
@@ -248,10 +361,30 @@ function DisplayCard({ node, display, assignment }: { node: Node; display: NodeD
     invalidate: [keys.node(node.id), keys.nodes],
     success: 'Display removed',
   })
+  const saveBrightness = useApiMutation((v: number) => api.setDisplayBrightness(node.id, display.id, v), {
+    invalidate: [keys.node(node.id)],
+  })
+  const saveRotation = useApiMutation(
+    (rotation: number) => {
+      const { id: _id, nodeId: _nodeId, brightness: _brightness, ...rest } = display
+      return api.updateDisplay(node.id, display.id, { ...rest, rotation })
+    },
+    { invalidate: [keys.node(node.id)], success: 'Rotation saved — the screen restarts' },
+  )
+
+  // A node's only display follows the node's slider; panels without a backlight pin can't dim at all
+  const onlyDisplay = (node.displays?.length ?? 0) <= 1
+  const canDim = display.busType === 'i2c' || Number(parseBus(display.busConfig).bl ?? -1) >= 0
+  const onScreen = Math.round((node.brightness * display.brightness) / 100)
+  const brightnessHint = !canDim
+    ? 'This display has no backlight pin (BL) set, so it can\'t be dimmed.'
+    : onlyDisplay
+      ? 'The only display on this node: use the node\'s brightness under Details.'
+      : 'A share of the node\'s brightness. Applies when you release the slider.'
 
   const groupSelect = (value: string, onChange: (v: string) => void, placeholder: string) => (
     <Select value={value || NONE} onValueChange={(v) => onChange(v === NONE ? '' : v)}>
-      <SelectTrigger className="w-full">
+      <SelectTrigger className="w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate">
         <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
@@ -307,26 +440,64 @@ function DisplayCard({ node, display, assignment }: { node: Node; display: NodeD
           </ConfirmDelete>
         </div>
       </CardHeader>
-      <CardContent className="grid gap-6 md:grid-cols-[1fr_260px]">
-        <div className="grid gap-4">
+      <CardContent className="grid gap-6 md:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="grid min-w-0 gap-4">
+          <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-4">
+            <Field label="Brightness" hint={brightnessHint}>
+              <BrightnessSlider
+                label={`${display.label || 'Display'} brightness`}
+                value={onlyDisplay ? node.brightness : display.brightness}
+                disabled={onlyDisplay || !canDim}
+                onCommit={(v) => saveBrightness.mutate(v)}
+                note={
+                  !onlyDisplay && canDim && node.brightness < 100 ? (
+                    <span className="text-muted-foreground"> → {onScreen}%</span>
+                  ) : undefined
+                }
+              />
+            </Field>
+            <Field label="Rotation">
+              <Select
+                value={String(display.rotation)}
+                onValueChange={(v) => saveRotation.mutate(Number(v))}
+                disabled={saveRotation.isPending}
+              >
+                <SelectTrigger className="w-full" aria-label="Rotation">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[0, 1, 2, 3].map((r) => (
+                    <SelectItem key={r} value={String(r)}>
+                      {r * 90}°
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          </div>
           <Field label="Default animation" hint="Shown at start-up, and for any printer state below without a group of its own.">
             {groupSelect(defaultGroup, setDefaultGroup, 'None')}
           </Field>
-          <div className="grid gap-2">
+          <div className="@container grid gap-2">
             <span className="text-sm font-medium">Printer state triggers</span>
-            <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+            {/* Two columns only when this card column is wide enough, whatever the viewport */}
+            <div className="grid gap-x-6 gap-y-2 @3xl:grid-cols-2">
               {TRIGGERS.map((t) => (
                 <div
                   key={t.key}
-                  className="grid grid-cols-[84px_1fr] items-center gap-2"
+                  className="grid grid-cols-[10.5rem_minmax(0,1fr)] items-center gap-2"
                   onMouseEnter={() => triggers[t.key] && setPreviewGroup(triggers[t.key])}
                   onMouseLeave={() => setPreviewGroup(null)}
                 >
-                  <span className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span className="flex items-center gap-2 text-sm whitespace-nowrap text-muted-foreground">
                     <span className={cn('size-2 shrink-0 rounded-full', t.dot)} />
                     {t.label}
                   </span>
-                  {groupSelect(triggers[t.key] ?? '', (v) => setTriggers((p) => ({ ...p, [t.key]: v })), 'Use default')}
+                  {groupSelect(
+                    triggers[t.key] ?? '',
+                    (v) => setTriggers((p) => ({ ...p, [t.key]: v })),
+                    t.key === 'screen:sleep' ? 'Keep current face' : 'Use default',
+                  )}
                 </div>
               ))}
             </div>

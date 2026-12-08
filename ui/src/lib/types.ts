@@ -16,14 +16,46 @@ export interface Node {
   /** Firmware build env from the node's last hello, e.g. 'esp32s3-ws-lcd169'; '' if unknown. */
   board: string
   firmwareVersion: string
+  /** The firmware is an older release than the server (a dev build counts as its release). */
+  firmwareUpdateAvailable: boolean
   /** Seconds without a trigger or command before the screens sleep while the printer rests; 0 = never. */
   sleepAfterSeconds: number
+  /** What sleeping screens do: turn off, or dim to `sleepBrightness`. */
+  sleepMode: 'off' | 'dim'
+  /** Brightness a sleeping screen dims to, 1-100 %. */
+  sleepBrightness: number
+  /** Brightness of every screen on the node, 0-100 %; each display's own brightness scales within it. */
+  brightness: number
   isOnline: boolean
+  /** Chip temperature in °C from the last heartbeat; null while offline or on boards without a usable sensor. */
+  chipTemperature: number | null
+  /** False when the node reports its chip has no usable temperature sensor (classic ESP32); null when unknown. */
+  chipTemperatureSupported: boolean | null
   displays?: NodeDisplay[]
   assignments?: Assignment[]
 }
 
 export type NodeStatus = 'accepted' | 'pending'
+
+/** GET /api/version: what this server runs, and the newest release it knows of. */
+export interface ServerVersion {
+  /** With a dev build's suffix, e.g. '0.9.0+1a2b3c4'. */
+  version: string
+  release?: string
+  /** False when the server is set not to ask GitHub. */
+  updateCheck: boolean
+  latest?: string
+  latestUrl?: string
+  updateAvailable: boolean
+}
+
+/** A data key the editor offers for this printer (GET /api/moonraker/data-keys). */
+export interface DataKey {
+  key: string
+  label: string
+  /** Heading it's listed under, e.g. 'Nozzle', 'Tools'. */
+  group: string
+}
 
 /** A known board + display combination, served by the server. */
 export interface BoardPreset {
@@ -54,6 +86,8 @@ export interface NodeDisplay {
   height: number
   rotation: number
   sortOrder: number
+  /** 0-100 %, as a share of the node's brightness. Ignored while it's the node's only display. */
+  brightness: number
 }
 
 export interface Assignment {
@@ -109,6 +143,8 @@ export interface FrameElement {
   value: string
   label: string
   color: string
+  /** Data key whose '#RRGGBB' value colours the element instead, e.g. 'spool.color'; '' = always `color`. */
+  colorKey?: string
   x: number
   y: number
   /** Font scale for text/data values, pixel scale for sprites (1–8). */

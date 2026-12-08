@@ -107,6 +107,7 @@ public class StarterPackService
                             Value = e.Value,
                             Label = e.Label,
                             Color = e.Color,
+                            ColorKey = e.ColorKey ?? string.Empty,
                             X = e.X,
                             Y = e.Y,
                             Size = e.Size,
@@ -187,7 +188,8 @@ public class StarterPackService
 
     private record PackFrame(int DurationMs, string BgColor, List<PackElement> Elements);
 
-    private record PackElement(string Type, string Value, string Label, string Color, int X, int Y, int Size = 1);
+    private record PackElement(string Type, string Value, string Label, string Color, int X, int Y, int Size = 1,
+        string? ColorKey = null);
 }
 
 public record StarterPackResult(int SpritesAdded, int GroupsAdded);

@@ -21,27 +21,37 @@ The server's one connection to Moonraker (Web UI **Printer** page).
 |--------|-------|-------------|
 | GET | `/api/moonraker` | Settings and live status: `{ host, port, use_tls, has_api_key, status: { state, detail?, connected, objects[] } }`. `state` is `NotConfigured`, `Connecting`, `KlippyNotReady`, `Ready` or `Disconnected` |
 | PUT | `/api/moonraker` | Save `{ host, port, use_tls, api_key? }` and reconnect. `api_key` omitted keeps the saved key, `""` clears it. `400` for a URL instead of a host, or a bad port |
+| GET | `/api/moonraker/data-keys` | Data keys the editor offers for this printer: `[{ key, label, group }]`. The common keys, plus `klippyface.tool` and `extruderN.*` per tool when Moonraker reports more than one extruder. Faces can bind any key |
 | GET | `/api/moonraker/state` | Every value the server has, flattened to data keys (`{ "extruder.temperature": 210.5, ... }`) |
 
 ## Node Endpoints
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| GET | `/api/nodes` | List all nodes. `status` is `accepted` or `pending` |
+| GET | `/api/nodes` | List all nodes. `status` is `accepted` or `pending`; `chip_temperature` is the °C from the node's last heartbeat; `chip_temperature_supported` is `false` when the node says its chip has no usable sensor, `null` when unknown (live only: both `null` while offline). `firmware_update_available` is true when the node's firmware is an older release than the server (a dev build counts as the release it was built from; unknown firmware is never flagged) |
 | POST | `/api/nodes` | Register a node by MAC: `{ mac_address, friendly_name, description }`. The MAC is normalised to `AA:BB:CC:DD:EE:FF` (`400` if it isn't one). If that MAC is already pending, it's accepted instead (`200`); `409` if it's already accepted |
 | POST | `/api/nodes/{id}/accept` | Accept a pending node: `{ friendly_name?, preset_id? }`. `preset_id` adds a display from that board preset, `""` adds none, leaving it out adds the preset for the node's board when it has exactly one. Sends the node `refresh_config` straight away. `409` if already accepted |
 | DELETE | `/api/nodes/pending` | Remove every pending node: `{ removed }`. Boards still on reconnect and come back as pending |
 | GET | `/api/nodes/{id}` | Get node + displays + assignments |
-| PUT | `/api/nodes/{id}` | Update node: `{ friendly_name, description, sleep_after_seconds? }`. `sleep_after_seconds` is 0 (never) to 86400; leaving it out keeps it, changing it pushes a new config |
+| PUT | `/api/nodes/{id}` | Update node: `{ friendly_name, description, sleep_after_seconds?, sleep_mode?, sleep_brightness?, brightness? }`. `sleep_after_seconds` is 0 (never) to 86400; `sleep_mode` is `"off"` (screens off while asleep) or `"dim"` (dimmed to `sleep_brightness`, 1 to 100 %); `brightness` is 0 to 100 % and dims every screen on the node. Leaving any of them out keeps it, changing one pushes a new config |
 | DELETE | `/api/nodes/{id}` | Delete node + displays + assignments and close its WebSocket. Also how a pending node is rejected; a board still on reconnects and comes back as pending |
 | GET | `/api/ws/node/{mac}` | **WebSocket** — persistent channel for online tracking, heartbeat, config push and relayed printer state |
 | GET | `/api/nodes/{id}/displays` | List displays on node |
 | POST | `/api/nodes/{id}/displays` | Add display to node (gets a default assignment mapping each printer state to the starter group sized for it; a sized pack is imported on demand) |
 | POST | `/api/nodes/{id}/displays/{did}/starter-faces` | Point the display at the starter faces sized for it (importing them if needed): replaces default group and triggers, keeps the active preset, refreshes the node |
-| PUT | `/api/nodes/{id}/displays/{did}` | Update display config |
+| PUT | `/api/nodes/{id}/displays/{did}` | Update display config. Leaves `brightness` alone |
+| PUT | `/api/nodes/{id}/displays/{did}/brightness` | Set the display's own brightness: `{ brightness }`, 0 to 100 %, as a share of the node's (node 50, display 50 → 25 on screen). Ignored while it is the node's only display, which follows the node's brightness. Pushes a new config |
 | DELETE | `/api/nodes/{id}/displays/{did}` | Remove display |
 | GET | `/api/nodes/{id}/displays/{did}/assignment` | Get a display's assignment |
 | PUT | `/api/nodes/{id}/displays/{did}/assignment` | Set assignment (triggers + default group) |
+
+## Version Endpoint
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/version` | `{ version, release, update_check, latest?, latest_url?, update_available }`. `version` is this server's, with a dev build's suffix (`0.9.0+1a2b3c4`); `release` is its `X.Y.Z`. `latest` is the newest published release the server has seen on GitHub and `update_available` is true when it is later than `release`; both stay empty until GitHub has answered, and always when `update_check` is false |
+
+The server asks GitHub's API for the project's latest release 20 s after starting and then once a day (hourly after a failure). Pre-releases, such as the rolling `dev` build, don't count. Nothing about the installation is sent beyond what any web request carries (its address, and a `klippyface-server/<version>` user agent). Turn it off with `Klippyface:UpdateCheck:Enabled` = `false` (`Klippyface__UpdateCheck__Enabled=false` as an environment variable); the Web UI then shows the server's version without an update badge.
 
 ## Board Endpoints
 
@@ -116,20 +126,22 @@ GET /api/config/node?mac=AA:BB:CC:DD:EE:01
     "id": "printer_face",
     "friendly_name": "Printer Face",
     "sleep_after_s": 300,
+    "sleep_mode": "off",
+    "sleep_brightness": 5,
     "displays": [
       {
         "id": "face_oled",
         "label": "Front Face",
         "driver_type": "sh1106",
         "bus": { "type": "i2c", "address": "0x3C", "sda": 21, "scl": 22 },
-        "width": 128, "height": 64, "rotation": 0
+        "width": 128, "height": 64, "rotation": 0, "brightness": 100
       },
       {
         "id": "info_oled",
         "label": "Info Panel",
         "driver_type": "sh1106",
         "bus": { "type": "i2c", "address": "0x3D", "sda": 21, "scl": 22 },
-        "width": 128, "height": 64, "rotation": 0
+        "width": 128, "height": 64, "rotation": 0, "brightness": 50
       }
     ],
     "assignments": [
@@ -159,7 +171,8 @@ GET /api/config/node?mac=AA:BB:CC:DD:EE:01
               {
                 "duration_ms": 3000, "bg_color": "#000000",
                 "elements": [
-                  { "type": "text", "value": "zzz", "x": 64, "y": 32, "color": "#FFFFFF", "size": 1 }
+                  { "type": "text", "value": "zzz", "x": 64, "y": 32, "color": "#FFFFFF", "size": 1 },
+                  { "type": "sprite", "value": "icon_spool", "x": 4, "y": 4, "color": "#FFFFFF", "color_key": "spool.color", "size": 1 }
                 ]
               }
             ]
@@ -218,7 +231,7 @@ with a `type` field:
 | Type | Payload | Timing |
 |------|---------|--------|
 | `hello` | `{ node_id, friendly_name, config_version, fw_version, board }` | On connect/reconnect. `board` is the firmware build env (e.g. `esp32dev`, `esp32s3-ws-lcd169`); the server stores it and `fw_version` on the node |
-| `heartbeat` | `{ heap_free, uptime_s, rssi, display_count }` | Every 30s |
+| `heartbeat` | `{ heap_free, uptime_s, rssi, display_count, chip_temp_c? }` | Every 30s. `chip_temp_c` is the chip's internal sensor in °C, one decimal; `null` on the classic ESP32, whose sensor is missing on most chips; left out while a supported chip has no reading |
 
 ### Server → Node
 
@@ -248,7 +261,9 @@ with a `type` field:
 |------|-----------------|
 | `text` | Draws static text string. Color from `color` field. |
 | `sprite` | Draws a named sprite from `sprites` dict at `(x, y)`. |
-| `datavalue` | Resolves a data binding key from the relayed printer state, formats the value, and draws it centred on `(x, y)`. |
+| `datavalue` | Resolves a data binding key from the relayed printer state, formats the value, and draws it centred on `(x, y)`. A value too long for its line scrolls through it, one character every 300 ms; on a round panel the line is the chord that fits inside the circle at that height. |
+
+Any element can also have `color_key`: a data key whose value is a `#RRGGBB` colour (e.g. `spool.color`). On a colour panel the element is drawn in that colour, and redrawn when it changes; `color` is used while the key has no colour, on monochrome panels, and by firmware without colour keys. The key is sent to the node like a bound data key. Left out of the config when unset.
 
 ### Data Binding Keys
 
@@ -257,14 +272,28 @@ A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any obj
 | Key | Source | Example output |
 |-----|--------|----------------|
 | `print_stats.progress` | Print progress. Klipper's `print_stats` has no progress field; the server fills this from `display_status.progress` (M73), falling back to `virtual_sdcard.progress` | `"73.0%"` |
-| `extruder.temperature` | Nozzle temp | `"210°C"` |
-| `extruder.target` | Nozzle target | `"220°C"` |
+| `klippyface.nozzle.temperature` | The active tool's nozzle temp (follows `toolhead.extruder`; the only nozzle on a single-extruder printer). Used by the starter faces | `"210°C"` |
+| `klippyface.nozzle.target` | The active tool's nozzle target | `"220°C"` |
+| `klippyface.tool` | The active tool: `T0` for `extruder`, `T1` for `extruder1`… Gone while a toolchanger holds no tool | `"T1"` |
+| `extruder.temperature`, `extruderN.temperature` | A specific tool's nozzle temp (`extruder` = T0, `extruder1` = T1…) | `"210°C"` |
+| `extruder.target`, `extruderN.target` | A specific tool's nozzle target | `"220°C"` |
 | `heater_bed.temperature` | Bed temp | `"60°C"` |
 | `heater_bed.target` | Bed target | `"65°C"` |
 | `klippyface.state` | The printer state the server works out (see [Printer States](#printer-states)); drives `state:*` triggers | `"heating"` |
 | `klippyface.active` | `true` while the state is printing, paused, heating, busy or error; nodes don't sleep their screens then | `true` |
+| `spool.name` | The active Spoolman spool's filament name (falls back to its material). Filament keys come from Moonraker's `[spoolman]` integration and are gone when no spool is active | `"Galaxy Black"` |
+| `spool.material` | Its material | `"PLA"` |
+| `spool.vendor` | Its vendor | `"Prusament"` |
+| `spool.color` | Its colour as `#RRGGBB` (the first colour of a multi-colour filament) | `"#1B1B1B"` |
+| `spool.remaining_weight` | Grams left, rounded; keys ending `_weight` are shown with `g`. Refreshed every 60 s | `"743g"` |
+| `spool.id` | The Spoolman spool id | `"1"` |
+| `spool.diameter`, `spool.density` | The filament's diameter (mm) and density (g/cm³) from Spoolman, used for `klippyface.print.used_weight` | `"1.8"`, `"1.2"` |
+| `klippyface.print.used_length` | Filament the current (or last) print has used, in metres, from `print_stats.filament_used`; keys ending `_length` are shown with `m` | `"1.52m"` |
+| `klippyface.print.used_weight` | The same in grams, worked out from the active spool's diameter and density. Gone without an active spool that has both | `"5g"` |
+| `spool.toolN.name`, `.material`, `.vendor`, `.color`, `.remaining_weight`, `.id` | The spool in tool N, from the `spool_id` variable of its `T<N>` macro (Moonraker's multi-tool Spoolman setup: `variable_spool_id`, set with `SET_GCODE_VARIABLE`, and `SET_ACTIVE_SPOOL` in the macro). Only for tools whose macro has a spool | `"Ocean Blue"` |
 | `print_stats.state` | Klipper's raw print state: `standby`, `printing`, `paused`, `complete`, `cancelled`, `error` | `"printing"` |
 | `moonraker.connected` | Node-side: server and Moonraker both reachable, Klipper ready | `"Online"` / `"Offline"` |
+| `node.chip.temperature` | Node-side: the showing node's own chip temperature, read every 30 s. It measures the chip, which runs well above room temperature, and is only rough (several °C): a board health reading, not ambient. `--` on the classic ESP32 | `"45°C"` |
 
 ### Printer States
 

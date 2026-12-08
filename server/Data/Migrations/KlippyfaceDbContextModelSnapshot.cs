@@ -89,6 +89,10 @@ namespace Klippyface.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("ColorKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("FrameId")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -195,6 +199,9 @@ namespace Klippyface.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<int>("Brightness")
+                        .HasColumnType("INTEGER");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -223,6 +230,13 @@ namespace Klippyface.Server.Data.Migrations
                     b.Property<int>("SleepAfterSeconds")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("SleepBrightness")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SleepMode")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -242,6 +256,9 @@ namespace Klippyface.Server.Data.Migrations
                 {
                     b.Property<string>("Id")
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("Brightness")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("BusConfig")
                         .IsRequired()

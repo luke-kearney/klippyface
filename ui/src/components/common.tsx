@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ChevronRight, Loader2 } from 'lucide-react'
+import { ArrowUpCircle, ChevronRight, Loader2 } from 'lucide-react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { cn } from '@/lib/utils'
+import type { Node } from '@/lib/types'
 
 export function StatusDot({ online, className }: { online: boolean; className?: string }) {
   return (
@@ -153,6 +154,18 @@ export function relativeTime(iso: string | null | undefined): string {
   return parseServerDate(iso).toLocaleDateString()
 }
 
+/**
+ * A node's chip temperature for the Nodes pages: whole degrees like the firmware
+ * shows it, "not supported" for chips without a usable sensor, nothing when unknown.
+ */
+export function ChipTemp({ node }: { node: Pick<Node, 'chipTemperature' | 'chipTemperatureSupported'> }) {
+  if (node.chipTemperature != null)
+    return <span title="The board's chip, not the air around it">chip {Math.round(node.chipTemperature)}°C</span>
+  if (node.chipTemperatureSupported === false)
+    return <span title="This chip has no usable temperature sensor">chip temp not supported</span>
+  return null
+}
+
 /** Server timestamps are UTC but EF/SQLite drops the zone suffix. */
 export function parseServerDate(iso: string): Date {
   return new Date(/[zZ]|[+-]\d\d:?\d\d$/.test(iso) ? iso : iso + 'Z')
@@ -168,6 +181,40 @@ export function OnlineBadge({ online }: { online: boolean }) {
     >
       <StatusDot online={online} />
       {online ? 'Online' : 'Offline'}
+    </span>
+  )
+}
+
+export const FLASHER_URL = 'https://luke-kearney.github.io/klippyface/'
+
+/**
+ * Shown for a node whose firmware is an older release than the server. Links to the
+ * flasher unless `link` is false (inside something that is already a link).
+ */
+export function FirmwareUpdateBadge({
+  node,
+  link = true,
+}: {
+  node: { firmwareUpdateAvailable?: boolean; firmwareVersion?: string }
+  link?: boolean
+}) {
+  if (!node.firmwareUpdateAvailable) return null
+  const title = `This display runs firmware ${node.firmwareVersion}, older than the server. It keeps working; update it to get newer features. The flasher resets its WiFi settings.`
+  const className =
+    'inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary'
+  const content = (
+    <>
+      <ArrowUpCircle className="size-3" />
+      Firmware update available
+    </>
+  )
+  return link ? (
+    <a href={FLASHER_URL} target="_blank" rel="noreferrer" title={title} className={cn(className, 'hover:bg-primary/20')}>
+      {content}
+    </a>
+  ) : (
+    <span title={title} className={className}>
+      {content}
     </span>
   )
 }

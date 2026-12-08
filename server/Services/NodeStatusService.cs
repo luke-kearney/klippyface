@@ -81,11 +81,12 @@ public class NodeStatusService : IDisposable
             _connections.TryRemove(new KeyValuePair<string, NodeConnection>(nodeId, conn));
     }
 
-    public bool Heartbeat(string nodeId)
+    /// <param name="chip">The chip temperature the heartbeat carried; <see cref="ChipReading.Unknown"/> if none.</param>
+    public bool Heartbeat(string nodeId, ChipReading? chip = null)
     {
         if (_connections.TryGetValue(nodeId, out var conn))
         {
-            conn = conn with { LastHeartbeat = DateTime.UtcNow };
+            conn = conn with { LastHeartbeat = DateTime.UtcNow, Chip = chip ?? ChipReading.Unknown };
             _connections[nodeId] = conn;
             return true;
         }
@@ -97,6 +98,13 @@ public class NodeStatusService : IDisposable
         return _connections.TryGetValue(nodeId, out var conn)
             && (DateTime.UtcNow - conn.LastHeartbeat) < HeartbeatTimeout;
     }
+
+    /// <summary>
+    /// The chip temperature from the node's last heartbeat; <see cref="ChipReading.Unknown"/>
+    /// while it's offline or before its first heartbeat.
+    /// </summary>
+    public ChipReading GetChipReading(string nodeId) =>
+        IsOnline(nodeId) && _connections.TryGetValue(nodeId, out var conn) ? conn.Chip : ChipReading.Unknown;
 
     /// <summary>Connected nodes that have been accepted; pending ones get no printer state or commands.</summary>
     public IEnumerable<string> GetConnectedNodeIds()
@@ -216,5 +224,19 @@ public class NodeStatusService : IDisposable
         DateTime ConnectedAt,
         DateTime LastHeartbeat,
         bool Pending
-    );
+    )
+    {
+        public ChipReading Chip { get; init; } = ChipReading.Unknown;
+    }
+}
+
+/// <summary>
+/// A node's chip temperature. <paramref name="Supported"/> is false when the node says
+/// its chip has no usable sensor, null when it hasn't said (older firmware, no
+/// heartbeat yet, offline).
+/// </summary>
+public readonly record struct ChipReading(bool? Supported, double? Celsius)
+{
+    public static readonly ChipReading Unknown = new(null, null);
+    public static readonly ChipReading NotSupported = new(false, null);
 }

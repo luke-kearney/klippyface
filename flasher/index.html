@@ -54,6 +54,20 @@
     .board input { margin-top: 4px; accent-color: var(--accent); }
     .board strong { display: block; }
     .board span { color: var(--muted); font-size: 0.9rem; }
+    .board svg.pic { flex: none; width: 56px; height: 56px; }
+    .board .tag {
+      display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px;
+      border: 1px solid var(--border); color: var(--muted);
+      font-size: 0.72rem; font-weight: 600; font-style: normal; vertical-align: 1px;
+    }
+    .board .tag.touch { border-color: var(--accent); color: var(--accent); }
+    /* Plain class selectors: these shapes are drawn through <use>, where ancestor selectors do not match */
+    .pic-bezel { fill: #0b0d10; stroke: var(--muted); stroke-width: 2; }
+    .pic-pcb { fill: var(--card); stroke: var(--muted); stroke-width: 2; }
+    .pic-part { fill: var(--muted); }
+    .pic-line { fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .pic-eye { fill: #60a5fa; }
+    .pic-smile { fill: none; stroke: #60a5fa; stroke-width: 2.5; stroke-linecap: round; }
     .install { margin-top: 20px; }
     .install button {
       font: inherit; font-weight: 600; cursor: pointer;
@@ -73,22 +87,56 @@
   <h1>Klippyface Flasher</h1>
   <p class="muted">Install the display firmware from your browser. Version <strong id="version">…</strong></p>
 
+  <!-- Board drawings, used below with <use>. Drawn here, not product photos. -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <g id="pic-face">
+        <rect class="pic-eye" x="-10" y="-9" width="7" height="10" rx="3.5"/>
+        <rect class="pic-eye" x="3" y="-9" width="7" height="10" rx="3.5"/>
+        <path class="pic-smile" d="M-5 6 q5 4 10 0"/>
+      </g>
+      <symbol id="pic-round" viewBox="0 0 56 56">
+        <circle class="pic-bezel" cx="28" cy="28" r="25"/>
+        <use href="#pic-face" x="28" y="28"/>
+      </symbol>
+      <symbol id="pic-tall" viewBox="0 0 56 56">
+        <rect class="pic-bezel" x="8" y="3" width="40" height="50" rx="9"/>
+        <use href="#pic-face" x="28" y="27"/>
+      </symbol>
+      <symbol id="pic-devkit" viewBox="0 0 56 56">
+        <rect class="pic-pcb" x="15" y="3" width="26" height="50" rx="3"/>
+        <path class="pic-line" d="M21 12 v-4 h3 v4 h3 v-4 h3 v4 h3 v-4 h2"/>
+        <rect class="pic-part" x="20" y="15" width="16" height="15" rx="1.5"/>
+        <rect class="pic-part" x="24" y="46" width="8" height="7" rx="1"/>
+        <path class="pic-line" stroke-dasharray="0.1 5" d="M11 8 v40 M45 8 v40"/>
+      </symbol>
+    </defs>
+  </svg>
+
   <h2>1. Pick your board</h2>
   <div class="boards" id="boards">
     <label class="board">
       <input type="radio" name="board" value="esp32s3-ws-lcd169">
-      <div><strong>Waveshare ESP32-S3-Touch-LCD-1.69</strong><span>ST7789V2 240×280. Untested on hardware: please report on <a href="https://github.com/luke-kearney/klippyface/issues/21">#21</a></span></div>
+      <svg class="pic" aria-hidden="true"><use href="#pic-tall"/></svg>
+      <div><strong>Waveshare ESP32-S3-Touch-LCD-1.69</strong><span>ST7789V2 240×280. Verified on hardware</span></div>
+    </label>
+    <label class="board">
+      <input type="radio" name="board" value="esp32s3-ws-touch-lcd128">
+      <svg class="pic" aria-hidden="true"><use href="#pic-round"/></svg>
+      <div><strong>Waveshare ESP32-S3-Touch-LCD-1.28 <em class="tag touch">Touch</em></strong><span>Round, GC9A01 240×240. Verified on hardware</span></div>
     </label>
     <label class="board">
       <input type="radio" name="board" value="esp32s3-ws-lcd128">
-      <div><strong>Waveshare ESP32-S3-LCD-1.28 (round)</strong><span>GC9A01 240×240. Untested on hardware: please report on <a href="https://github.com/luke-kearney/klippyface/issues/29">#29</a></span></div>
+      <svg class="pic" aria-hidden="true"><use href="#pic-round"/></svg>
+      <div><strong>Waveshare ESP32-S3-LCD-1.28 <em class="tag">No touch</em></strong><span>Round, GC9A01 240×240. Expected to work, not yet confirmed on hardware: please report on <a href="https://github.com/luke-kearney/klippyface/issues/29">#29</a></span></div>
     </label>
     <label class="board">
       <input type="radio" name="board" value="esp32dev">
+      <svg class="pic" aria-hidden="true"><use href="#pic-devkit"/></svg>
       <div><strong>ESP32 DevKit (ESP-WROOM-32)</strong><span>With an SH1106 OLED or HX8347D TFT</span></div>
     </label>
   </div>
-  <p class="muted" style="margin-top:10px">Both Waveshare boards are ESP32-S3 chips, so the flasher can't tell them apart: pick the right one.</p>
+  <p class="muted" style="margin-top:10px">The Waveshare boards are all ESP32-S3 chips, so the flasher can't tell them apart: pick the right one. The two round boards look alike but wire the screen differently, and the wrong one leaves it black: go by whether "Touch" is in the name of the board you bought.</p>
 
   <h2>2. Plug it in and install</h2>
   <p>Connect the board with a USB data cable, then click Install and pick its serial port. Choose <strong>erase</strong> when asked on a first install. Installing resets the board's settings either way; you set WiFi again in the next step.</p>

@@ -11,6 +11,7 @@ public:
 
     bool init() override;
     void powerSave(bool enable) override;
+    void setBrightness(uint8_t percent) override;
 
     int16_t  width() const override;
     int16_t  height() const override;

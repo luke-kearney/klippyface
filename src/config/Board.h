@@ -16,6 +16,9 @@ static const int8_t DEFAULT_SPI_MISO = -1;
 static const int8_t DEFAULT_SPI_SCLK = 6;
 // SYS_EN: must be held high or the board powers off on battery once PWR is released
 static const int8_t POWER_HOLD_PIN = 41;
+// Touch pins not confirmed for this board yet, so touch does nothing (#61)
+static const int8_t TOUCH_INT_PIN = -1;
+static const int8_t TOUCH_RST_PIN = -1;
 
 #elif defined(KLIPPYFACE_BOARD_WS_LCD128)
 // Waveshare ESP32-S3-LCD-1.28: LCD on SPI, IMU on I2C
@@ -26,6 +29,23 @@ static const int8_t DEFAULT_SPI_MOSI = 11;
 static const int8_t DEFAULT_SPI_MISO = -1;
 static const int8_t DEFAULT_SPI_SCLK = 10;
 static const int8_t POWER_HOLD_PIN = -1;
+static const int8_t TOUCH_INT_PIN = -1;
+static const int8_t TOUCH_RST_PIN = -1;
+
+#elif defined(KLIPPYFACE_BOARD_WS_TOUCH_LCD128)
+// Waveshare ESP32-S3-Touch-LCD-1.28: LCD on SPI, touch/IMU on I2C. Same bus
+// pins as the LCD-1.28; its panel reset and backlight differ (RST 14, BL 2
+// against RST 12, BL 40), which is why it reports its own board name
+static const char* const BOARD_NAME = "esp32s3-ws-touch-lcd128";
+static const int8_t DEFAULT_I2C_SDA = 6;
+static const int8_t DEFAULT_I2C_SCL = 7;
+static const int8_t DEFAULT_SPI_MOSI = 11;
+static const int8_t DEFAULT_SPI_MISO = -1;
+static const int8_t DEFAULT_SPI_SCLK = 10;
+static const int8_t POWER_HOLD_PIN = -1;
+// CST816S touch chip: INT pulses low on a touch. Only used to wake the screens
+static const int8_t TOUCH_INT_PIN = 5;
+static const int8_t TOUCH_RST_PIN = 13;
 
 #else
 // Classic ESP32 dev board (VSPI and the Arduino default I2C pins)
@@ -36,6 +56,8 @@ static const int8_t DEFAULT_SPI_MOSI = 23;
 static const int8_t DEFAULT_SPI_MISO = 19;
 static const int8_t DEFAULT_SPI_SCLK = 18;
 static const int8_t POWER_HOLD_PIN = -1;
+static const int8_t TOUCH_INT_PIN = -1;
+static const int8_t TOUCH_RST_PIN = -1;
 #endif
 
 // BOOT button on every supported board (factory reset on 3 s hold)

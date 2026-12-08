@@ -19,9 +19,11 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  ChipTemp,
   Loading,
   Page,
   PageHeader,
+  FirmwareUpdateBadge,
   OnlineBadge,
   relativeTime,
 } from '@/components/common'
@@ -64,9 +66,15 @@ export function NodesPage() {
                 </div>
                 <OnlineBadge online={n.isOnline} />
               </div>
+              {n.firmwareUpdateAvailable && (
+                <div>
+                  <FirmwareUpdateBadge node={n} link={false} />
+                </div>
+              )}
               {n.description && <p className="line-clamp-2 text-sm text-muted-foreground">{n.description}</p>}
               <div className="flex items-center gap-4 text-xs text-muted-foreground">
                 <span>Seen {relativeTime(n.lastSeen)}</span>
+                <ChipTemp node={n} />
                 <span className="ml-auto">config v{n.lastConfigVersion}</span>
               </div>
             </Card>
