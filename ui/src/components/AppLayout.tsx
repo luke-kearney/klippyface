@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router'
-import { Cpu, Image, Layers, Moon, Printer } from 'lucide-react'
-import { useNodes } from '@/hooks/queries'
+import { ArrowUpCircle, Cpu, Image, Layers, Moon, Printer } from 'lucide-react'
+import { useNodes, useServerVersion } from '@/hooks/queries'
 import { cn } from '@/lib/utils'
 import { StatusDot } from '@/components/common'
 import { Badge } from '@/components/ui/badge'
@@ -21,6 +21,7 @@ export function AppLayout() {
   const nodes = allNodes?.filter((n) => n.status !== 'pending')
   const pending = (allNodes?.length ?? 0) - (nodes?.length ?? 0)
   const online = nodes?.filter((n) => n.isOnline).length ?? 0
+  const { data: version } = useServerVersion()
 
   return (
     <div className="flex h-dvh overflow-hidden">
@@ -74,8 +75,32 @@ export function AppLayout() {
               >
                 <StatusDot online={n.isOnline} />
                 <span className="truncate">{n.friendlyName || n.macAddress}</span>
+                {n.firmwareUpdateAvailable && (
+                  <span className="ml-auto shrink-0 text-primary" title={`Firmware update available (runs ${n.firmwareVersion})`}>
+                    <ArrowUpCircle className="size-3.5" aria-label="Firmware update available" />
+                  </span>
+                )}
               </NavLink>
             ))}
+          </div>
+        )}
+        {version && (
+          <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 px-5 py-3 text-xs text-muted-foreground">
+            <span className="font-mono" title="This server's version">
+              v{version.version}
+            </span>
+            {version.updateAvailable && version.latestUrl && (
+              <a
+                href={version.latestUrl}
+                target="_blank"
+                rel="noreferrer"
+                title="A newer Klippyface release is out. Opens its release notes."
+                className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 font-medium text-primary hover:bg-primary/20"
+              >
+                <ArrowUpCircle className="size-3" />
+                {version.latest} available
+              </a>
+            )}
           </div>
         )}
       </aside>

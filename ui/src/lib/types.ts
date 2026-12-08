@@ -16,6 +16,8 @@ export interface Node {
   /** Firmware build env from the node's last hello, e.g. 'esp32s3-ws-lcd169'; '' if unknown. */
   board: string
   firmwareVersion: string
+  /** The firmware is an older release than the server (a dev build counts as its release). */
+  firmwareUpdateAvailable: boolean
   /** Seconds without a trigger or command before the screens sleep while the printer rests; 0 = never. */
   sleepAfterSeconds: number
   /** What sleeping screens do: turn off, or dim to `sleepBrightness`. */
@@ -34,6 +36,18 @@ export interface Node {
 }
 
 export type NodeStatus = 'accepted' | 'pending'
+
+/** GET /api/version: what this server runs, and the newest release it knows of. */
+export interface ServerVersion {
+  /** With a dev build's suffix, e.g. '0.9.0+1a2b3c4'. */
+  version: string
+  release?: string
+  /** False when the server is set not to ask GitHub. */
+  updateCheck: boolean
+  latest?: string
+  latestUrl?: string
+  updateAvailable: boolean
+}
 
 /** A data key the editor offers for this printer (GET /api/moonraker/data-keys). */
 export interface DataKey {

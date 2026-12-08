@@ -55,6 +55,9 @@ server/
     │   ├── DiscoveryAdvertiser.cs    # Hosted: mDNS advertisement of _klippyface._tcp once Kestrel is listening; goodbye on shutdown
     │   ├── DiscoveryProfile.cs       # Pure: endpoint from listen addresses, instance name, interface filter, TXT records
     │   └── DiscoveryOptions.cs       # Klippyface:Discovery (Enabled, InstanceName, Interfaces)
+    ├── Updates/
+    │   ├── ReleaseVersion.cs         # Pure: X.Y.Z from "v0.9.0" / "0.9.0+g1a2b3c4" / "0.9.0-dev.sha", comparison, this server's version
+    │   └── UpdateChecker.cs          # Hosted: daily look at GitHub's latest release (Klippyface:UpdateCheck:Enabled)
     └── Moonraker/
         ├── MoonrakerService.cs       # Background: the one Moonraker connection (list, subscribe, resubscribe, reconnect)
         ├── MoonrakerRpcClient.cs     # JSON-RPC over WebSocket: requests ↔ replies, notifications in order

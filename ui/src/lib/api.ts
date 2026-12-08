@@ -7,6 +7,7 @@ import type {
   Group,
   Node,
   NodeDisplay,
+  ServerVersion,
   Preset,
   Set,
   Sprite,
@@ -93,6 +94,7 @@ export const api = {
   /** `presetId`: a board preset to add as its display, '' for none, omitted for the board's only preset. */
   acceptNode: (id: string, d: { friendlyName?: string; presetId?: string }) => post<Node>(`/api/nodes/${id}/accept`, d),
   clearPendingNodes: () => request<{ removed: number }>('DELETE', '/api/nodes/pending'),
+  getVersion: () => get<ServerVersion>('/api/version'),
   getBoardPresets: () => get<BoardPreset[]>('/api/boards/presets'),
   /** Data keys for the editor: the common ones, plus per-tool keys on multi-tool printers. */
   getDataKeys: () => get<DataKey[]>('/api/moonraker/data-keys'),

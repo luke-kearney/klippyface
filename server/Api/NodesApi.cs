@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Klippyface.Server.Data;
 using Klippyface.Server.Models;
 using Klippyface.Server.Services;
+using Klippyface.Server.Services.Updates;
 using Klippyface.Server.Services.Moonraker;
 
 namespace Klippyface.Server.Api;
@@ -30,7 +31,7 @@ public static class NodesApi
         nodes.MapGet("/", async (KlippyfaceDbContext db, NodeStatusService statusService) =>
         {
             var list = await db.Nodes.OrderBy(n => n.FriendlyName).ToListAsync();
-            foreach (var node in list) FillChip(node, statusService);
+            foreach (var node in list) FillLive(node, statusService);
             return list;
         });
 
@@ -67,7 +68,7 @@ public static class NodesApi
                 .Include(n => n.Assignments)
                 .FirstOrDefaultAsync(n => n.Id == id);
             if (node is null) return Results.NotFound();
-            FillChip(node, statusService);
+            FillLive(node, statusService);
             return Results.Ok(node);
         });
 
@@ -411,11 +412,12 @@ public static class NodesApi
             : ChipReading.Unknown;
     }
 
-    private static void FillChip(Node node, NodeStatusService statusService)
+    private static void FillLive(Node node, NodeStatusService statusService)
     {
         var chip = statusService.GetChipReading(node.MacAddress);
         node.ChipTemperature = chip.Celsius;
         node.ChipTemperatureSupported = chip.Supported;
+        node.FirmwareUpdateAvailable = ReleaseVersion.IsNewer(ReleaseVersion.Current, node.FirmwareVersion);
     }
 
     private static void WarnRefused(ILogger log, string mac)

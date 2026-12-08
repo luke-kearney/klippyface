@@ -44,6 +44,12 @@ public class Node
     /// </summary>
     public bool? ChipTemperatureSupported { get; set; }
 
+    /// <summary>
+    /// The node's firmware is an older release than this server. Worked out by the
+    /// node API, not stored; a dev build counts as the release it was built from.
+    /// </summary>
+    public bool FirmwareUpdateAvailable { get; set; }
+
     public bool IsOnline => LastSeen.HasValue && (DateTime.UtcNow - LastSeen.Value).TotalSeconds < 90;
 
     public ICollection<NodeDisplay> Displays { get; set; } = new List<NodeDisplay>();

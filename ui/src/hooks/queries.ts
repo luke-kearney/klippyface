@@ -24,6 +24,10 @@ export const useNodes = () =>
 export const useNode = (id: string) =>
   useQuery({ queryKey: keys.node(id), queryFn: () => api.getNode(id), refetchInterval: 10_000 })
 
+/** The server looks for a newer release once a day; asking it hourly is plenty. */
+export const useServerVersion = () =>
+  useQuery({ queryKey: ['version'], queryFn: api.getVersion, staleTime: 3_600_000, refetchInterval: 3_600_000 })
+
 /** Fixed for the life of the server. */
 export const useBoardPresets = () =>
   useQuery({ queryKey: keys.boardPresets, queryFn: api.getBoardPresets, staleTime: Infinity })
