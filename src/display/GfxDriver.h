@@ -27,6 +27,7 @@ public:
     int16_t  width() const override;
     int16_t  height() const override;
     bool     isColor() const override;
+    bool     isRound() const override { return _panel == Panel::Gc9a01; }
     uint8_t  bitDepth() const override;
 
     void clear(uint32_t color = 0) override;

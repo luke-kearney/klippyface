@@ -139,6 +139,9 @@ String PrinterState::resolve(const String& key) const {
     } else if (endsWith(key, "_weight")) {
         // Spoolman weights, in grams
         snprintf(buf, sizeof(buf), "%.0fg", value.number);
+    } else if (endsWith(key, "_length")) {
+        // Filament lengths, in metres
+        snprintf(buf, sizeof(buf), value.number < 10 ? "%.2fm" : "%.1fm", value.number);
     } else if (endsWith(key, "progress")) {
         // Klipper reports progress as 0–1
         snprintf(buf, sizeof(buf), "%.1f%%", value.number * 100.0f);

@@ -35,6 +35,22 @@ public class PrinterStateStoreTests
     }
 
     [Fact]
+    public void Filament_used_is_given_in_metres_and_in_grams_for_the_active_spool()
+    {
+        _store.Replace(Json("""{"print_stats": {"state": "printing", "filament_used": 1523.4}}"""));
+        Assert.Equal(1.52, _store.All()[PrinterStateStore.UsedLengthKey]!.GetValue<double>());
+        // No spool, so no way to weigh it
+        Assert.DoesNotContain(PrinterStateStore.UsedWeightKey, _store.All().Keys);
+
+        // 1.75 mm PLA at 1.24 g/cm³ is 2.98 g per metre
+        _store.ReplaceSource("spool", new JsonObject { ["diameter"] = 1.75, ["density"] = 1.24 });
+        Assert.Equal(5, _store.All()[PrinterStateStore.UsedWeightKey]!.GetValue<double>());
+
+        _store.ReplaceSource("spool", null);
+        Assert.DoesNotContain(PrinterStateStore.UsedWeightKey, _store.All().Keys);
+    }
+
+    [Fact]
     public void Missing_fields_keep_their_last_value()
     {
         _store.Replace(Json("""{"extruder": {"temperature": 210.0}, "heater_bed": {"temperature": 60.0}}"""));

@@ -543,3 +543,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** Touch is a wake signal only; gestures or buttons on screen would need a real touch driver. If a board's touch chip only raises its interrupt for gestures, taps won't wake it until the chip is configured over I2C. Existing displays don't get the `screen:sleep` mapping until it is picked on the node page or the starter faces are re-applied. Touch wake is set up for the Touch 1.28 only.
 
 ---
+
+## 2026-12-08: Long data values scroll; filament used in metres and grams
+
+**Context:** A spool name ("High Speed Artic White") is wider than a 240 px panel at a readable size, and ran off the edge or wrapped. Klipper reports filament used only in millimetres.
+
+**Decision:** A `datavalue` wider than its line scrolls a window of whole characters through it, stepping every 300 ms, with no clipping needed from the driver. On a round panel the line is the chord inside the circle at the text's rows, less a margin. Only data values scroll: their length isn't known when the face is drawn, while fixed text is the author's to size, and keeps wrapping as before. The server adds `klippyface.print.used_length` (metres) and `klippyface.print.used_weight` (grams, from the active spool's diameter and density, which become `spool.diameter` / `spool.density`).
+
+**Consequences:** A frame with a scrolling value is redrawn about three times a second. The Web UI preview uses short sample values and doesn't scroll. Used weight follows the active spool, so on a multi-tool print it weighs everything as that spool's filament.
+
+---

@@ -42,6 +42,9 @@ bool DisplayManager::begin() {
 
 // Arduino_GFX panels set up their own SPI host and pins; a shared SPI.begin()
 // would only fight them for the same peripheral.
+// How long a scrolling data value stays on each character
+static const uint32_t SCROLL_STEP_MS = 300;
+
 static bool driverOwnsBus(const String& driverType) {
     return driverType == "st7789" || driverType == "gc9a01";
 }
@@ -365,15 +368,21 @@ void DisplayManager::tickAll(uint32_t now) {
             values = dataValues(*frame);
             redraw = redraw || values != slot.lastValues;
         }
+        // A value too long for its line scrolls: redraw on every step
+        uint32_t scrollStep = now / SCROLL_STEP_MS;
+        bool valuesRead = redraw || !values.empty();
+        redraw = redraw || (slot.scrolls && scrollStep != slot.scrollStep);
 
         if (redraw) {
             for (uint8_t band = 0; band < slot.driver->bandCount(); band++) {
                 slot.driver->beginBand(band);
-                renderFrame(*frame, *slot.driver, &_sprites, &_printerState);
+                renderFrame(*frame, *slot.driver, &_sprites, &_printerState, scrollStep);
                 slot.driver->show();
             }
             slot.lastRenderedFrame = frame;
-            slot.lastValues = std::move(values);
+            if (valuesRead) slot.lastValues = std::move(values);
+            slot.scrolls = frameScrolls(*frame, *slot.driver, &_printerState);
+            slot.scrollStep = scrollStep;
         }
     }
 }

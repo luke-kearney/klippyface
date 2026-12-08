@@ -18,6 +18,8 @@ public:
     virtual int16_t  width() const = 0;
     virtual int16_t  height() const = 0;
     virtual bool     isColor() const = 0;
+    // A circular panel: only the inscribed circle of width() x height() is visible
+    virtual bool     isRound() const { return false; }
     virtual uint8_t  bitDepth() const = 0;
 
     // -- Drawing ----------------------------------------------------------

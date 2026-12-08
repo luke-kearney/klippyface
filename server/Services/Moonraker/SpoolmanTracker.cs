@@ -139,6 +139,12 @@ public sealed partial class SpoolmanTracker(PrinterStateStore store, ILogger log
         if (Color(filament) is { } color) keys["color"] = color;
         if (spool["remaining_weight"] is JsonValue remaining && remaining.TryGetValue<double>(out var grams))
             keys["remaining_weight"] = Math.Round(Math.Max(grams, 0));
+        // For working out the weight a print has used (PrinterStateStore.UsedWeightKey)
+        foreach (var field in (string[])["diameter", "density"])
+        {
+            if (filament?[field] is JsonValue v && v.TryGetValue<double>(out var number) && number > 0)
+                keys[field] = number;
+        }
         return keys;
     }
 

@@ -3,6 +3,10 @@
 
 static const char* TAG = "RENDER";
 
+// Pixels kept clear of a round panel's edge, and the gap between repeats of a scrolling value
+static const int16_t ROUND_MARGIN = 8;
+static const char* SCROLL_GAP = "   ";
+
 // The element's colour, or the colour its color_key reads (e.g. the loaded filament's).
 // Monochrome panels keep the fixed colour: a black filament would switch the pixels off.
 static uint32_t elementColor(const FrameElement& element, const PrinterState* state,
@@ -32,15 +36,48 @@ static void renderTextElement(const FrameElement& element, DisplayDriver& displa
     display.print(text);
 }
 
+// Width a line of text at rows [top, top + h) can use: the panel's width, or on
+// a round panel the chord that fits inside the circle across all of those rows.
+static int16_t visibleWidth(const DisplayDriver& display, int16_t top, int16_t h) {
+    if (!display.isRound()) return display.width();
+
+    float r = display.width() / 2.0f;
+    float d = max(fabsf(top - r), fabsf(top + h - r));
+    if (d >= r) return 0;
+    return (int16_t)(2 * sqrtf(r * r - d * d)) - ROUND_MARGIN;
+}
+
+// A data value's text, and how many characters of it fit on its line (0 = all of it)
+static std::string dataValueText(const FrameElement& element, const DisplayDriver& display,
+                                 const PrinterState* state, size_t& fitChars) {
+    std::string glyphs = toFontText(state->resolve(element.value).c_str());
+    int16_t charW = 6 * element.size;
+    int16_t textH = 8 * element.size;
+    int16_t avail = visibleWidth(display, element.y - textH / 2, textH);
+    size_t fits = avail > 0 ? avail / charW : 0;
+    fitChars = (fits >= 1 && glyphs.length() > fits) ? fits : 0;
+    return glyphs;
+}
+
+// A value too long for its line scrolls through it one character per step,
+// looping with a gap, rather than running off the panel.
 static void renderDataValueElement(const FrameElement& element, DisplayDriver& display,
-                                    const PrinterState* state) {
+                                    const PrinterState* state, uint32_t scrollStep) {
     if (!state) {
         Serial.printf("[%s] No PrinterState for DataValue '%s'\n",
                       TAG, element.value.c_str());
         return;
     }
 
-    std::string glyphs = toFontText(state->resolve(element.value).c_str());
+    size_t fitChars = 0;
+    std::string glyphs = dataValueText(element, display, state, fitChars);
+    if (fitChars > 0) {
+        std::string loop = glyphs + SCROLL_GAP;
+        size_t start = scrollStep % loop.length();
+        std::string window;
+        for (size_t i = 0; i < fitChars; i++) window += loop[(start + i) % loop.length()];
+        glyphs = window;
+    }
     const char* text = glyphs.c_str();
     size_t len = glyphs.length();
 
@@ -56,6 +93,17 @@ static void renderDataValueElement(const FrameElement& element, DisplayDriver& d
     display.setTextSize(element.size);
     display.setCursor(cx, cy);
     display.print(text);
+}
+
+bool frameScrolls(const Frame& frame, const DisplayDriver& display, const PrinterState* state) {
+    if (!state) return false;
+    for (const auto& element : frame.elements) {
+        if (element.type != FrameElement::DataValue) continue;
+        size_t fitChars = 0;
+        dataValueText(element, display, state, fitChars);
+        if (fitChars > 0) return true;
+    }
+    return false;
 }
 
 static void renderSpriteElement(const FrameElement& element, DisplayDriver& display,
@@ -99,7 +147,8 @@ static void renderSpriteElement(const FrameElement& element, DisplayDriver& disp
 
 void renderFrame(const Frame& frame, DisplayDriver& display,
                  const std::map<String, Sprite>* sprites,
-                 const PrinterState* state) {
+                 const PrinterState* state,
+                 uint32_t scrollStep) {
     display.clear(frame.bg_color);
 
     for (const auto& element : frame.elements) {
@@ -113,7 +162,7 @@ void renderFrame(const Frame& frame, DisplayDriver& display,
                 break;
 
             case FrameElement::DataValue:
-                renderDataValueElement(element, display, state);
+                renderDataValueElement(element, display, state, scrollStep);
                 break;
         }
     }

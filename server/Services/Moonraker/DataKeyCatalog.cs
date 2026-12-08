@@ -67,8 +67,10 @@ public static class DataKeyCatalog
             }
         }
 
+        keys.Insert(1, new(PrinterStateStore.UsedLengthKey, "Filament used (m)", "Print"));
         if (spoolman)
         {
+            keys.Insert(2, new(PrinterStateStore.UsedWeightKey, "Filament used (g)", "Print"));
             foreach (var (field, label) in SpoolFields)
                 keys.Add(new($"{SpoolmanTracker.Root}.{field}", label, "Filament"));
 

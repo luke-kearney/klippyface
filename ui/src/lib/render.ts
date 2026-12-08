@@ -66,6 +66,7 @@ export function sampleValue(key: string): string {
     if (sample) return sample
   }  if (key.endsWith('.temperature') || key.endsWith('.target')) return key.startsWith('heater_bed') ? '60°C' : '215°C'
   if (key.endsWith('_weight')) return '742g'
+  if (key.endsWith('_length')) return '1.52m'
   if (key.endsWith('progress')) return '42.0%'
   return '?'
 }

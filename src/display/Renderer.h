@@ -8,8 +8,14 @@
 #include "display/DisplayDriver.h"
 #include "display/Sprite.h"
 
+// scrollStep picks the position of data values too long for their line; pass a
+// counter that goes up by one per scroll step.
 void renderFrame(const Frame& frame, DisplayDriver& display,
                  const std::map<String, Sprite>* sprites = nullptr,
-                 const PrinterState* state = nullptr);
+                 const PrinterState* state = nullptr,
+                 uint32_t scrollStep = 0);
+
+// Whether the frame has a data value that is scrolling, so it needs redrawing every step
+bool frameScrolls(const Frame& frame, const DisplayDriver& display, const PrinterState* state);
 
 #endif
