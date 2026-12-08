@@ -119,12 +119,12 @@ npm run build
 | Display drivers — SH1106 (I²C OLED), HX8347D (8-bit parallel TFT) | ✅ Done — hardware-verified, see [`docs/hardware/`](docs/hardware/) |
 | Display drivers — ST7789 (SPI TFT, PSRAM frame buffer) | ✅ Done — hardware-verified on the Waveshare ESP32-S3-Touch-LCD-1.69 ([#21](https://github.com/luke-kearney/klippyface/issues/21)) |
 | Display drivers — GC9A01 round (SPI TFT, PSRAM frame buffer) | ✅ Done — hardware-verified on the Waveshare ESP32-S3-Touch-LCD-1.28 ([#29](https://github.com/luke-kearney/klippyface/issues/29)) |
-| ESP32-S3 support | ✅ Waveshare ESP32-S3-Touch-LCD-1.69 and ESP32-S3-Touch-LCD-1.28 verified on hardware; the non-touch ESP32-S3-LCD-1.28 builds, awaiting hardware ([#20](https://github.com/luke-kearney/klippyface/issues/20)) |
+| ESP32-S3 support | ✅ Waveshare ESP32-S3-Touch-LCD-1.69 and ESP32-S3-Touch-LCD-1.28 verified on hardware; the non-touch ESP32-S3-LCD-1.28 is expected to work (same driver, two pins differ) but isn't confirmed on hardware yet ([#20](https://github.com/luke-kearney/klippyface/issues/20)) |
 | Real-time Moonraker integration | ⚠️ Partial — relayed by the server: print state triggers, live progress/nozzle/bed values, connection monitoring, screen sleep. Multi-tool: active-tool nozzle keys and a key per tool, tested against the fake Moonraker only ([#22](https://github.com/luke-kearney/klippyface/issues/22)) |
 | Loaded filament from Spoolman | ⚠️ Partial — active spool and per-tool spools (`spool.*` keys) through Moonraker's `[spoolman]`; elements can take their colour from the filament. Multi-tool tested against the fake Moonraker only ([#23](https://github.com/luke-kearney/klippyface/issues/23)) |
 | Configurable animations (Groups → Sets → Frames → Elements) | ✅ Done — sprite, text and live data elements, per-frame durations, looping. Richer progress/temperature rendering planned ([#3](https://github.com/luke-kearney/klippyface/issues/3), [#4](https://github.com/luke-kearney/klippyface/issues/4)) |
 | Starter faces for every printer state | ✅ Done — imported on first run, or from the Groups page; sized packs for 320×240, 240×320, 240×280 and round 240×240 colour displays ([#32](https://github.com/luke-kearney/klippyface/issues/32)) |
-| Display chip temperature | 🟨 Nodes page and `node.chip.temperature` data key. Classic ESP32 verified (reports "not supported"); the ESP32-S3 reading is untested on hardware ([#58](https://github.com/luke-kearney/klippyface/issues/58)) |
+| Display chip temperature | ✅ Nodes page and `node.chip.temperature` data key. Hardware-verified: the classic ESP32 reports "not supported", the ESP32-S3 a reading ([#58](https://github.com/luke-kearney/klippyface/issues/58)) |
 | Klipper GCODE macro integration | ⚠️ Partial — `DISPLAY_FACE` switches group/set, `node=` targets one node; alerts not yet |
 | Presets (night mode, schedules) | ⚠️ Partial — editable in the Web UI, not yet applied to nodes ([#2](https://github.com/luke-kearney/klippyface/issues/2)) |
 | .NET 10 companion server with SQLite | ✅ Done — full CRUD API + per-node config export |
@@ -260,7 +260,7 @@ known issues for every display driver and MCU that has been tested with Klippyfa
 | Category | Index | Verified |
 |----------|-------|----------|
 | Display drivers | [`docs/hardware/display.md`](docs/hardware/display.md) | SH1106 (I2C OLED), HX8347D (Parallel 8 TFT), ST7789 (SPI), GC9A01 (SPI) |
-| MCU / dev boards | [`docs/hardware/mcu.md`](docs/hardware/mcu.md) | ESP-WROOM-32 (ESP32 DevKit V1), Waveshare ESP32-S3-Touch-LCD-1.69, Waveshare ESP32-S3-Touch-LCD-1.28; Waveshare ESP32-S3-LCD-1.28 (build only) |
+| MCU / dev boards | [`docs/hardware/mcu.md`](docs/hardware/mcu.md) | ESP-WROOM-32 (ESP32 DevKit V1), Waveshare ESP32-S3-Touch-LCD-1.69, Waveshare ESP32-S3-Touch-LCD-1.28; Waveshare ESP32-S3-LCD-1.28 (expected to work, not yet confirmed) |
 
 If you've tested a display or board not listed here, open a PR or issue with
 your wiring details and we'll add it.
