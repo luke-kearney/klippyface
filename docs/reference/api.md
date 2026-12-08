@@ -28,7 +28,7 @@ The server's one connection to Moonraker (Web UI **Printer** page).
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| GET | `/api/nodes` | List all nodes. `status` is `accepted` or `pending`; `chip_temperature` is the °C from the node's last heartbeat; `chip_temperature_supported` is `false` when the node says its chip has no usable sensor, `null` when unknown (live only: both `null` while offline) |
+| GET | `/api/nodes` | List all nodes. `status` is `accepted` or `pending`; `chip_temperature` is the °C from the node's last heartbeat; `chip_temperature_supported` is `false` when the node says its chip has no usable sensor, `null` when unknown (live only: both `null` while offline). `firmware_update_available` is true when the node's firmware is an older release than the server (a dev build counts as the release it was built from; unknown firmware is never flagged) |
 | POST | `/api/nodes` | Register a node by MAC: `{ mac_address, friendly_name, description }`. The MAC is normalised to `AA:BB:CC:DD:EE:FF` (`400` if it isn't one). If that MAC is already pending, it's accepted instead (`200`); `409` if it's already accepted |
 | POST | `/api/nodes/{id}/accept` | Accept a pending node: `{ friendly_name?, preset_id? }`. `preset_id` adds a display from that board preset, `""` adds none, leaving it out adds the preset for the node's board when it has exactly one. Sends the node `refresh_config` straight away. `409` if already accepted |
 | DELETE | `/api/nodes/pending` | Remove every pending node: `{ removed }`. Boards still on reconnect and come back as pending |
@@ -44,6 +44,14 @@ The server's one connection to Moonraker (Web UI **Printer** page).
 | DELETE | `/api/nodes/{id}/displays/{did}` | Remove display |
 | GET | `/api/nodes/{id}/displays/{did}/assignment` | Get a display's assignment |
 | PUT | `/api/nodes/{id}/displays/{did}/assignment` | Set assignment (triggers + default group) |
+
+## Version Endpoint
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| GET | `/api/version` | `{ version, release, update_check, latest?, latest_url?, update_available }`. `version` is this server's, with a dev build's suffix (`0.9.0+1a2b3c4`); `release` is its `X.Y.Z`. `latest` is the newest published release the server has seen on GitHub and `update_available` is true when it is later than `release`; both stay empty until GitHub has answered, and always when `update_check` is false |
+
+The server asks GitHub's API for the project's latest release 20 s after starting and then once a day (hourly after a failure). Pre-releases, such as the rolling `dev` build, don't count. Nothing about the installation is sent beyond what any web request carries (its address, and a `klippyface-server/<version>` user agent). Turn it off with `Klippyface:UpdateCheck:Enabled` = `false` (`Klippyface__UpdateCheck__Enabled=false` as an environment variable); the Web UI then shows the server's version without an update badge.
 
 ## Board Endpoints
 
