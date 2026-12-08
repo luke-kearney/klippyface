@@ -13,6 +13,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  FirmwareUpdateBadge,
   ChipTemp,
   Loading,
   Page,
@@ -54,6 +55,7 @@ export function NodeDetailPage() {
           <span className="flex items-center gap-3">
             {node.friendlyName || 'Unnamed node'}
             <OnlineBadge online={node.isOnline} />
+            <FirmwareUpdateBadge node={node} />
           </span>
         }
         description={

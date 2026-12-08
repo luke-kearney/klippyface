@@ -6,6 +6,7 @@ using Klippyface.Server.Api;
 using Klippyface.Server.Services;
 using Klippyface.Server.Services.Discovery;
 using Klippyface.Server.Services.Moonraker;
+using Klippyface.Server.Services.Updates;
 
 // An explicit --contentRoot wins; otherwise find wwwroot so a release runs from any folder
 var webOptions = new WebApplicationOptions { Args = args };
@@ -36,6 +37,18 @@ builder.Services.AddHostedService<PendingPublishSweeper>();
 // mDNS advertisement so nodes find the server without a typed-in address
 builder.Services.Configure<DiscoveryOptions>(builder.Configuration.GetSection("Klippyface:Discovery"));
 builder.Services.AddHostedService<DiscoveryAdvertiser>();
+
+// A daily look at GitHub for a newer release (Klippyface:UpdateCheck:Enabled turns it off)
+builder.Services.Configure<UpdateCheckOptions>(builder.Configuration.GetSection("Klippyface:UpdateCheck"));
+builder.Services.AddHttpClient(UpdateChecker.HttpClientName, client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+    // GitHub's API refuses requests without a User-Agent
+    client.DefaultRequestHeaders.UserAgent.ParseAdd($"klippyface-server/{ReleaseVersion.Core(ReleaseVersion.Current) ?? "0"}");
+    client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+});
+builder.Services.AddSingleton<UpdateChecker>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateChecker>());
 
 // One Moonraker connection for the whole server; nodes get printer state through it
 builder.Services.AddSingleton<PrinterStateStore>();
@@ -109,5 +122,6 @@ app.MapSpritesApi();
 app.MapPresetsApi();
 app.MapConfigApi();
 app.MapMoonrakerApi();
+app.MapVersionApi();
 
 app.Run();
