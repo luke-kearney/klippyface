@@ -238,6 +238,8 @@ with a `type` field:
 | Type | Payload | Trigger |
 |------|---------|---------|
 | `config_status` | `{ up_to_date: bool }` | Response to hello |
+| `node_status` | `{ status: "pending" }` | Response to hello from a node that hasn't been accepted, so its status screen can say what it's waiting for. Nothing else is sent until it's accepted |
+| `server_shutdown` | `{}` | The server is stopping on purpose (SIGTERM, Ctrl+C, `docker stop`). Sent to every node, then the socket is closed. Nodes turn their screens off instead of reporting a lost server. A crash or power cut sends nothing |
 | `refresh_config` | `{}` | Admin-edited config (display/group/assignment changes) |
 | `refresh_library` | `{}` | Admin-edited library (future) |
 | `moonraker_status` | `{ connected: bool }` | After every hello, and whenever the server's Moonraker connection changes. `false` while Moonraker is unreachable or Klipper isn't ready |
@@ -246,13 +248,13 @@ with a `type` field:
 
 ### Connection Lifecycle
 
-1. ESP connects → sends `hello` with `config_version`. A path that isn't a MAC is closed with `Invalid MAC address`. An unknown MAC is added as a pending node: the socket stays open but the server sends nothing until it's accepted (then `refresh_config`). With 10 nodes already pending, a new MAC is closed with `Too many pending nodes`
+1. ESP connects → sends `hello` with `config_version`. A path that isn't a MAC is closed with `Invalid MAC address`. An unknown MAC is added as a pending node: the socket stays open but the server answers its hello with `node_status` only, until it's accepted (then `refresh_config`). With 10 nodes already pending, a new MAC is closed with `Too many pending nodes`
 2. Server compares against DB `LastConfigVersion` — if stale, sends `refresh_config`
 3. Server sends `moonraker_status` and a full `state` for the keys the node's faces bind to
 4. ESP fetches config via HTTP `GET /api/config/node?mac=...`, applies, re-announces with updated version (and gets a fresh `state` for the new faces)
 5. Printer changes arrive as `state` (`full: false`); `klippyface.state` changes fire `state:<value>` triggers
 6. ESP sends `heartbeat` every 30s; server persists `LastSeen` and tracks `IsOnline`
-7. On disconnect → auto-reconnect with 5s interval, repeat from step 1
+7. On disconnect → auto-reconnect with 5s interval, repeat from step 1. While the server is stopping it refuses new node sockets with `503`, so a node that was just sent `server_shutdown` doesn't reconnect to a server on its way out
 8. No config redraw if version is unchanged from prior session
 
 ## FrameElement Types
