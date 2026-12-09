@@ -121,7 +121,12 @@ GfxDriver::~GfxDriver() {
 
 Arduino_DataBus* GfxDriver::createBus() {
     if (_busType == "parallel8") {
+#if CONFIG_IDF_TARGET_ESP32 || CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3
         return new Arduino_ESP32PAR8(_dc, _cs, _wr, _rd, _d0, _d1, _d2, _d3, _d4, _d5, _d6, _d7);
+#else
+        Serial.printf("[%s] 8-bit parallel bus is not supported on this chip\n", TAG);
+        return nullptr;
+#endif
     }
     if (_busType == "spi") {
         if (_sclk < 0 || _mosi < 0 || _dc < 0) {

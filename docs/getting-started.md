@@ -61,6 +61,7 @@ Use this on Firefox or Safari, or if the flasher can't open the port.
    | Waveshare ESP32-S3-Touch-LCD-1.28 (round, touch) | `klippyface-firmware-<version>-esp32s3-ws-touch-lcd128-full.bin` |
    | Waveshare ESP32-S3-LCD-1.28 (round, no touch) | `klippyface-firmware-<version>-esp32s3-ws-lcd128-full.bin` |
    | Classic ESP32 DevKit | `klippyface-firmware-<version>-esp32dev-full.bin` |
+   | ESP32-C3 board (SuperMini and others) | `klippyface-firmware-<version>-esp32c3-full.bin` |
 
 2. Plug the board in over USB and open **https://esptool.spacehuhn.com** in Chrome or Edge
 3. Click **Connect** and pick the board's serial port

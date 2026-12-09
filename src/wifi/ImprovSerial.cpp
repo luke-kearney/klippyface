@@ -42,6 +42,8 @@ static unsigned long lastByteAt = 0;
 
 #if CONFIG_IDF_TARGET_ESP32S3
 static const char* CHIP_FAMILY = "ESP32-S3";
+#elif CONFIG_IDF_TARGET_ESP32C3
+static const char* CHIP_FAMILY = "ESP32-C3";
 #else
 static const char* CHIP_FAMILY = "ESP32";
 #endif
