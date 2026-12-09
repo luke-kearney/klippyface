@@ -31,6 +31,11 @@ public:
     static String getFriendlyName();
     static void setFriendlyName(const String& name);
 
+    // Rotation (0-3) last used on the board's built-in panel, so the status
+    // screen comes up the right way round before the config arrives
+    static uint8_t getBootRotation();
+    static void setBootRotation(uint8_t rotation);
+
     // Lifecycle
     static void clear();
     static void commit();

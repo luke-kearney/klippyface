@@ -36,9 +36,7 @@ static void renderTextElement(const FrameElement& element, DisplayDriver& displa
     display.print(text);
 }
 
-// Width a line of text at rows [top, top + h) can use: the panel's width, or on
-// a round panel the chord that fits inside the circle across all of those rows.
-static int16_t visibleWidth(const DisplayDriver& display, int16_t top, int16_t h) {
+int16_t visibleWidth(const DisplayDriver& display, int16_t top, int16_t h) {
     if (!display.isRound()) return display.width();
 
     float r = display.width() / 2.0f;

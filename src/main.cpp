@@ -5,6 +5,7 @@
 #include "config/Settings.h"
 #include "wifi/WifiManager.h"
 #include "display/DisplayManager.h"
+#include "display/NodeStatus.h"
 #include "comms/ServerClient.h"
 #include "comms/ServerDiscovery.h"
 #include "engine/ConfigDeserializer.h"
@@ -53,6 +54,71 @@ void wifiTask(void *pvParameters) {
 
 static const unsigned long DISCOVERY_RETRY_MS = 5000;
 static const unsigned long REDISCOVER_AFTER_MS = 30000;
+// Status screen: the IP/signal line refreshes this often, a server that hasn't
+// answered for this long counts as offline, and a config that hasn't come gets a hint
+static const unsigned long SIGNAL_REFRESH_MS = 5000;
+static const unsigned long SERVER_OFFLINE_AFTER_MS = 10000;
+static const unsigned long CONFIG_HINT_AFTER_MS = 15000;
+
+// Works out what the node is waiting for, for the status screen. Called from
+// the server client task only.
+static void publishStatus() {
+    static String signal;
+    static unsigned long signalAt = 0;
+    static unsigned long loadingSince = 0;
+    unsigned long now = millis();
+
+    if (!WiFi.isConnected()) {
+        signalAt = 0;
+        loadingSince = 0;
+        // From settings, not the WiFi task's copy, which it may still be filling in
+        static const String ssid = Settings::getWifiSsid();
+        NodeStatus::set(NodeStatus::WifiConnecting, ssid.c_str(),
+                        wifiManager.failureText().c_str());
+        return;
+    }
+    if (signalAt == 0 || now - signalAt > SIGNAL_REFRESH_MS) {
+        signalAt = now ? now : 1;
+        signal = WiFi.localIP().toString() + " " + String(WiFi.RSSI()) + "dBm";
+    }
+
+    String server = serverClient.address();
+    if (server.isEmpty()) {
+        NodeStatus::set(NodeStatus::FindingServer, signal.c_str());
+        return;
+    }
+    if (!serverClient.isConnected()) {
+        loadingSince = 0;
+        if (serverClient.serverStopped()) {
+            NodeStatus::set(NodeStatus::ServerStopped);
+        } else {
+            bool offline = serverClient.offlineMs() > SERVER_OFFLINE_AFTER_MS;
+            NodeStatus::set(offline ? NodeStatus::ServerOffline : NodeStatus::ServerConnecting,
+                            server.c_str(), signal.c_str());
+        }
+        return;
+    }
+    if (serverClient.isPending()) {
+        loadingSince = 0;
+        NodeStatus::set(NodeStatus::Pending, Settings::getNodeMac().c_str());
+        return;
+    }
+
+    switch (displayManager.configState()) {
+        case DisplayManager::ConfigState::None:
+            if (loadingSince == 0) loadingSince = now ? now : 1;
+            // A server older than this firmware doesn't say when a node is pending
+            NodeStatus::set(NodeStatus::LoadingConfig,
+                            now - loadingSince > CONFIG_HINT_AFTER_MS ? "Accepted on the Nodes page?" : "");
+            break;
+        case DisplayManager::ConfigState::Empty:
+            NodeStatus::set(NodeStatus::NoDisplays);
+            break;
+        case DisplayManager::ConfigState::Loaded:
+            NodeStatus::set(NodeStatus::Online);
+            break;
+    }
+}
 
 // -------------------------------------------------------------------
 // Server Client Task (Core 0) — WebSocket to the companion server, which
@@ -60,10 +126,13 @@ static const unsigned long REDISCOVER_AFTER_MS = 30000;
 // -------------------------------------------------------------------
 void serverClientTask(void *pvParameters) {
     // Wait for WiFi before connecting
+    publishStatus();
     while (!wifiManager.waitForConnection(pdMS_TO_TICKS(1000))) {
         Serial.println("[MAIN] Waiting for WiFi...");
+        publishStatus();
         vTaskDelay(pdMS_TO_TICKS(100));
     }
+    publishStatus();
 
     serverClient.setConfigQueue(configQueue);
     serverClient.setDisplayManager(&displayManager);
@@ -77,6 +146,7 @@ void serverClientTask(void *pvParameters) {
         Serial.println("[MAIN] No server address saved — looking for one");
         DiscoveredServer found;
         while (!ServerDiscovery::find(found)) {
+            publishStatus();
             vTaskDelay(pdMS_TO_TICKS(DISCOVERY_RETRY_MS));
         }
         host = found.host;
@@ -96,6 +166,7 @@ void serverClientTask(void *pvParameters) {
 
     for (;;) {
         serverClient.tick();
+        publishStatus();
 
         // Server unreachable for a while: it may have a new IP, so look again
         if (WiFi.isConnected() && serverClient.offlineMs() > REDISCOVER_AFTER_MS
@@ -287,28 +358,28 @@ void setup() {
     // before setup, or change it later
     ImprovSerial::start();
 
+    // The display runs from the start, setup included: boards with a built-in
+    // panel show what they're doing before there is any config
+    configQueue = xQueueCreate(2, sizeof(char*));
+    displayManager.begin();
+    xTaskCreatePinnedToCore(
+        displayTask, "displayTask", 8192, nullptr, 10, &displayTaskHandle, 1);
+
     // Provisioning check: if not configured, start captive portal
     if (!Settings::isProvisioned()) {
         Serial.println("[BOOT] Not provisioned — starting captive portal");
+        NodeStatus::set(NodeStatus::Setup);
         xTaskCreatePinnedToCore(
             captivePortalTask, "captivePortalTask", 4096, nullptr, 5,
             &captivePortalTaskHandle, 0);
         return;
     }
 
-    // Create inter-task queues
-    configQueue = xQueueCreate(2, sizeof(char*));
-
-    displayManager.begin();
-
     xTaskCreatePinnedToCore(
         wifiTask, "wifiTask", 4096, nullptr, 8, &wifiTaskHandle, 0);
 
     xTaskCreatePinnedToCore(
         serverClientTask, "serverClientTask", 6144, nullptr, 6, &serverClientTaskHandle, 0);
-
-    xTaskCreatePinnedToCore(
-        displayTask, "displayTask", 8192, nullptr, 10, &displayTaskHandle, portNUM_PROCESSORS - 1);
 }
 
 // -------------------------------------------------------------------

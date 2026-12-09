@@ -42,12 +42,12 @@ If Moonraker refuses the connection, add the server computer's IP to `trusted_cl
 ## 3. Flash the display and connect it to WiFi
 
 1. Plug the board in over USB and open the **[Klippyface Flasher](https://luke-kearney.github.io/klippyface/)** in Chrome or Edge on a desktop or laptop
-2. Pick your board, click **Install**, choose the board's serial port, and choose **erase** when asked. There are two round 1.28" boards that look alike and need different firmware: pick the one with "Touch" in its name only if that's the board you bought. The wrong one leaves the screen black after accepting
+2. Pick your board, click **Install**, choose the board's serial port, and choose **erase** when asked. There are two round 1.28" boards that look alike and need different firmware: pick the one with "Touch" in its name only if that's the board you bought. The wrong one leaves the screen black
 3. When it's done, the flasher offers to connect the board to WiFi: pick your network, enter its password, and wait for it to connect
 
 The board then finds the server on its own. Go to step 5.
 
-The screen stays black until you accept it in step 5. That's expected.
+A Waveshare board's screen tells you what it's doing as it goes: connecting to WiFi, looking for the server, then **Accept me on the Nodes page**. A DevKit's screen stays black until you accept it in step 5, because the board doesn't know which screen you wired up yet.
 
 ### Without the flasher
 
@@ -80,7 +80,7 @@ Only needed if you skipped the flasher's WiFi step or flashed by hand.
 3. **Leave "Server address" blank.** The display finds the server on your network by itself
 4. Optionally give it a name, then tap **Save & Reboot**
 
-The screen stays black for now. That's expected: it has nothing to show until it's accepted.
+A Waveshare board's screen now shows it connecting, then **Accept me on the Nodes page**. A DevKit's stays black until it's accepted.
 
 ## 5. Accept the display
 
@@ -95,8 +95,12 @@ That's it. For each extra display, repeat steps 3 and 5.
 | Problem | Try |
 |---------|-----|
 | The board never shows up under **Pending** | The display and the server must be on the **same network**: not the guest WiFi, and not a separate VLAN or subnet. Check the server's firewall allows **TCP 5000** (and **UDP 5353** for discovery). On **Docker Desktop** (Mac/Windows) discovery can't work: redo the WiFi setup and type the server's IP as **Server address** |
+| The screen says **WiFi** and a reason | **Network not found:** the board only sees 2.4 GHz networks, and the name must match exactly. **Wrong password?:** redo the WiFi setup. **Router refused** or **No IP from router:** the router is turning the board away or has no address to give it: check its device limit, MAC filtering and DHCP pool. **Signal lost** or **Router didn't reply:** move it closer, or check its power supply and cable |
+| The screen says **Looking for the Klippyface server** or **No server** | WiFi is fine (its address and signal are on the last line) but the server isn't answering. See the next row |
+| The screen says **Loading faces** and stays there | The server is older than 0.10.0 and the display is waiting to be accepted: open **Nodes** |
+| The screen went dark by itself | The status screen dims after 5 minutes and turns off after 15. Touch the screen (Touch 1.28) or press **BOOT** briefly to see it again. Screens also turn off when the server is shut down on purpose |
 | I need to redo the WiFi setup | Hold **BOOT** on the board for 3 seconds. It resets and `Klippyface-Setup` comes back |
-| A round 1.28" screen stays black after accepting | The touch and non-touch boards wire the screen differently. In **Nodes**, open the node, edit its display and pick the other 1.28 **board preset** (or reflash with the firmware for your board) |
+| A round 1.28" screen stays black from the start | The touch and non-touch boards wire the screen differently: reflash with the firmware for your board. If it only goes black after accepting, open the node in **Nodes**, edit its display and pick the other 1.28 **board preset** |
 | The screen stays black after accepting | Get the serial log (below) and look for lines starting with `[GFX]`. Report it with a photo: [open an issue](https://github.com/luke-kearney/klippyface/issues/new) (1.69"), [#29](https://github.com/luke-kearney/klippyface/issues/29) (1.28") |
 | **Printer** never shows Connected | Check Moonraker's IP and port, and `trusted_clients` or the API key |
 | The server moved to a new IP | Nothing to do: displays look for it again after 30 seconds offline |

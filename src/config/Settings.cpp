@@ -19,6 +19,7 @@ static const char* KEY_SV_TLS      = "sv_tls";
 static const char* KEY_SV_TLS_VER  = "sv_tls_ver";
 static const char* KEY_NODE_MAC    = "node_mac";
 static const char* KEY_FRIENDLY    = "friendly";
+static const char* KEY_BOOT_ROT    = "boot_rot";
 
 bool Settings::begin() {
     esp_err_t err = nvs_flash_init();
@@ -128,6 +129,20 @@ String Settings::getFriendlyName()   { return readString(KEY_FRIENDLY, ""); }
 
 void Settings::setNodeMac(const String& mac)  { writeString(KEY_NODE_MAC, mac); }
 void Settings::setFriendlyName(const String& name) { writeString(KEY_FRIENDLY, name); }
+
+uint8_t Settings::getBootRotation() {
+    if (!_ready) return 0;
+    uint8_t val = 0;
+    nvs_get_u8(_handle, KEY_BOOT_ROT, &val);
+    return val & 3;
+}
+
+void Settings::setBootRotation(uint8_t rotation) {
+    if (!_ready || getBootRotation() == (rotation & 3)) return;
+    nvs_set_u8(_handle, KEY_BOOT_ROT, rotation & 3);
+    commit();
+    Serial.printf("[%s] Status screen rotation: %u\n", TAG, rotation & 3);
+}
 
 // ---- Lifecycle ----
 
