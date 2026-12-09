@@ -183,6 +183,7 @@ xTaskCreatePinnedToCore(
 | `[WIFI]` | `WifiManager` |
 | `[FACTORY]` | `DisplayFactory` |
 | `[DISPLAY]` | `DisplayManager` |
+| `[STATUS]` | `NodeStatus` (what the status screen says) |
 | `[RENDER]` | `Renderer` |
 | `[SH1106]` | `Sh1106Driver` |
 | `[GFX]` | `GfxDriver` (HX8347D, ST7789, GC9A01) |

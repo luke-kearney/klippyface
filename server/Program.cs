@@ -115,6 +115,11 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// A deliberate stop (SIGTERM, Ctrl+C, docker stop): nodes turn their screens off
+// rather than showing "server lost". Bounded, so a stuck socket can't hold shutdown up.
+app.Lifetime.ApplicationStopping.Register(() =>
+    app.Services.GetRequiredService<NodeStatusService>().NotifyShutdownAsync().Wait(TimeSpan.FromSeconds(3)));
+
 app.MapNodesApi();
 app.MapBoardsApi();
 app.MapLibraryApi();

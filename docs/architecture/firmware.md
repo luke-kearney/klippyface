@@ -20,6 +20,7 @@ main.cpp: setup()
 │  wifiTask         (pri 8)          │  displayTask    (pri 10)   │
 │  serverClientTask (pri 6)          │    ticks all engines       │
 │  captivePortalTask(pri 5, idle)    │    renders all displays    │
+│                                    │    and the status screen   │
 │                                    │    ~30fps                  │
 └────────────────────────────────────────────────────────────────┘
 ```
@@ -30,6 +31,7 @@ main.cpp: setup()
 serverClientTask ──→ [configQueue]  ──→ displayTask  (on-demand via WS refresh)
 serverClientTask ──→ [cmdQueue]     ──→ displayTask  (triggers, display commands)
 serverClientTask ──→ PrinterState (mutex) ←── displayTask renderer
+serverClientTask ──→ NodeStatus (spinlock) ←── displayTask status screen
 captivePortalTask ──→ (saves to NVS, reboots)
 ```
 
@@ -209,6 +211,34 @@ A node with no saved settings starts the `Klippyface-Setup` access point (open) 
 
 The portal runs in AP+STA mode from the start, because scanning needs station mode and switching it on mid-scan dropped phones off the access point. A scan starts with the portal; `GET /scan` returns the last results (`{ scanning, networks: [{ ssid, rssi, secure }] }`, one entry per name, strongest first) and `/scan?refresh=1` starts a new one. The page polls while `scanning` is true.
 
+## Status Screen
+
+Until the server's config arrives a node has no faces, so the firmware draws its own screen saying what it's doing and, when it's stuck, why.
+
+**Built-in panel.** `Board.h` gives each Waveshare build its panel (`BOARD_DISPLAY_DRIVER`, size and bus pins, the same values as the board's preset in `server/Data/BoardPresets.cs`). `DisplayManager::buildBootDisplay()` creates a driver from it at boot, before WiFi, in setup mode too: `displayTask` now starts before the provisioning check. `esp32dev` has no built-in panel and stays dark until its config. The first config replaces the boot driver with the configured one (one blink); a config with no displays keeps it. The panel's configured rotation is saved to NVS (`boot_rot`) so the next boot's status screen is the right way round.
+
+**What it says.** `NodeStatus` (`src/display/NodeStatus.h`) holds a stage and two short detail strings behind a spinlock. `publishStatus()` in `serverClientTask` works the stage out on every pass; the setup path and Improv set it directly. `renderStatus()` (`StatusScreen.cpp`) draws a title, up to three centred lines, three "working" dots and a footer with the firmware version and the last six MAC digits. Lines that don't fit (the chord of a round panel at that row) drop to the small font, then are cut. It scales from 128×64 to 240×280.
+
+| Stage | Shown | When |
+|-------|-------|------|
+| `Setup` | Join WiFi `Klippyface-Setup`, then 192.168.4.1 | Not provisioned |
+| `WifiConnecting` | Network name, and why the last try failed | WiFi down |
+| `FindingServer` | Looking for the server; IP and signal | No saved address, mDNS has no answer yet |
+| `ServerConnecting` / `ServerOffline` | Server address; IP and signal | Socket down; `ServerOffline` after 10 s |
+| `ServerStopped` | Server stopped (screens off) | After `server_shutdown`, until the server is heard from again |
+| `Pending` | Accept me on the Nodes page; MAC | Server sent `node_status: pending` |
+| `LoadingConfig` | Loading faces | Connected, no config yet. After 15 s adds a hint to check the Nodes page (a server older than 0.10.0 doesn't send `node_status`) |
+| `NoDisplays` | Add a display on the Nodes page | Config has no usable display |
+| `Online` | (faces) | Config applied and connected |
+
+WiFi failure text comes from the disconnect reason code (`WifiManager::failureText()`): network not found, wrong password, router didn't reply, router refused, signal lost, or "No IP from router" when it joined but got no address for 8 s. The code is also in the serial log: `[WIFI] Disconnected (reason 201: Network not found)`.
+
+**When it shows.** Always while there is no config. With a config, once the node has been offline (any stage but `Online`) for 30 s, so a server restart doesn't flash it. A display with a group mapped to `wifi:disconnected` or `server:disconnected` shows that face instead when that is what's wrong. `ServerStopped` skips the wait and turns every display off at once.
+
+**Timers.** The status screen dims to 10 % after 5 minutes and turns off after 15, on its own timers rather than the node's sleep settings (there may be no config to read them from). A touch or a short press of BOOT brings it back at full brightness and restarts them; getting back online wakes the screens and shows faces. If the screens were already asleep when the status screen took over, it starts dimmed or off to match. The `wifi:` and `server:disconnected` triggers no longer wake sleeping screens.
+
+`DisplayManager::applyPower()` is the one place that writes backlight and panel power: per display, from the status timers if it shows the status screen, else from the sleep settings.
+
 ## Connection State Machine
 
 Priority-based state monitoring in `serverClientTask` (`main.cpp`):
@@ -231,6 +261,7 @@ to the companion server, replacing the old 5-minute HTTP polling:
 - **On connect:** sends `hello` with identity and `config_version`
 - **Heartbeat:** every 30s, carries `heap_free`, `uptime_s`, `rssi`, `display_count`, and `chip_temp_c`: °C on the ESP32-S3, `null` ("not supported") on the classic ESP32, whose `temperatureRead()` returns a fixed value on most chips. The first read is logged: `[SRVCLIENT] Chip temperature: …`
 - **Chip temperature:** `ServerClient` reads it every 30 s, online or not, and hands it to `PrinterState`, which shows it as the `node.chip.temperature` key. Like `moonraker.connected` it's held apart from the relayed values, so a full `state` doesn't clear it, and it only bumps the redraw version when the whole degree changes
+- **Pending and shutdown:** `node_status { status: "pending" }` and `server_shutdown` set flags the status screen reads (`isPending()`, `serverStopped()`); any later message from the server clears the shutdown flag
 - **Commands:** handles `refresh_config` (fetches config on-demand), `config_status` (version check). Both only set a pending flag; `tick()` runs one fetch for any number of requests, outside the WS callback. The fetched JSON is queued for `displayTask` as a heap `char*` (newest wins: an older queued config is evicted and freed) and parsed in place (ArduinoJson zero-copy).
 - **Printer state:** `state` messages go into `PrinterState` (`full: true` replaces everything). A change of `klippyface.state` (the state the server works out: idle, busy, heating, printing, paused, complete, cancelled, error) fires `state:<value>`; a full snapshot fires it again, because the node re-announces after applying a config and its new engines need the current state.
 - **Unmapped states:** a `state:*` trigger with no group on a display switches it to its default group (`AnimationEngine::onTrigger`), so e.g. the printing face doesn't stay up after a cancel.

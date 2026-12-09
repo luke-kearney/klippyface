@@ -146,6 +146,30 @@ public class NodeStatusService : IDisposable
     }
 
     /// <summary>
+    /// Tells every connected node the server is stopping on purpose, then closes its
+    /// socket. Nodes turn their screens off instead of reporting a lost server.
+    /// Never throws: a node that misses this just sees the connection drop.
+    /// </summary>
+    public async Task NotifyShutdownAsync()
+    {
+        var nodes = _connections.Keys.ToList();
+        await Task.WhenAll(nodes.Select(async nodeId =>
+        {
+            try
+            {
+                await SendToNodeAsync(nodeId, new JsonObject { ["type"] = "server_shutdown" });
+                await DisconnectAsync(nodeId, "Server shutting down");
+            }
+            catch (Exception ex) when (ex is WebSocketException or ObjectDisposedException or InvalidOperationException)
+            {
+                _logger.LogDebug(ex, "server_shutdown to {Node} failed", nodeId);
+            }
+        }));
+        if (nodes.Count > 0)
+            _logger.LogInformation("Told {Count} node(s) the server is shutting down", nodes.Count);
+    }
+
+    /// <summary>
     /// Asks the node to re-fetch its config, at most once per <see cref="MinRefreshInterval"/>.
     /// Never throws and never blocks the caller on the socket; the config version must
     /// already be saved, so a node that misses this still catches up on its next hello.
