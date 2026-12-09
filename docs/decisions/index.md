@@ -573,3 +573,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** The first config rebuilds the panel driver, so there is one blink between the status screen and the first face. `esp32dev` still shows nothing before its config, because its display is wired by the user. A node that reboots while the server is down has forgotten the goodbye and shows "no server" until its timers turn it off. A lost WiFi or server no longer wakes sleeping screens. New firmware on an older server can't tell pending from slow, and says "Loading faces" with a hint. A hard-killed server looks like a crash, which is what it is.
 
 ---
+
+## 2026-12-09: The flasher installs the firmware in parts, so an update keeps settings
+
+**Context:** The flasher wrote each board's merged `-full.bin` at `0x0`. That image is flat, so it also covered the settings (NVS, `0x9000`–`0xe000`) with blank bytes: every flasher update reset WiFi, the display's name and the server address, even with "erase" declined (#55). Publishing the bootloader, partition table and `boot_app0` as extra release assets was considered, at fifteen more files per release.
+
+**Decision:** `scripts/build_flasher_site.sh` cuts the `-full.bin` it already downloads into bootloader, partition table, `boot_app0` and app, and each manifest lists them at their own offsets (bootloader at `0x1000` on the classic ESP32, `0x0` on the S3 and C3), leaving the settings area out. The release workflow and its assets are unchanged. The script refuses an image whose bootloader, partition table or app isn't where it expects, or that has data in the settings area. The page tells ESP Web Tools that any firmware reporting itself as "Klippyface" over Improv is the same firmware as the manifest's "Klippyface (board)", so a board that already runs it is offered Update, which never erases, in place of Install. The ESP32-C3 build gets a flasher entry at the same time (#68).
+
+**Consequences:** Updating from the browser keeps a board's settings; erase on a first install still gives a clean board. `boot_app0` is still written on every install, which points the board back at the first app slot: that has to stay once OTA updates use the second slot (#69). The layout is assumed to be the same in every partition table in use; a table that moves NVS or the app needs the script changed, and the checks fail the build until then. The parts were checked byte for byte against the 0.10.0 release images for all five boards. Update detection needs firmware with Improv (0.8.0 or later); older boards get Install and keep their settings by leaving erase unticked. Not verified on hardware at the time of writing: an update on any board, and the C3 through the flasher at all.
+
+---

@@ -4,7 +4,7 @@ From nothing to a display showing your printer, in five steps. No compiling, and
 
 **You need:**
 
-- **A display board.** Supported: Waveshare ESP32-S3-Touch-LCD-1.69, Waveshare ESP32-S3-Touch-LCD-1.28 or ESP32-S3-LCD-1.28 (round), or a classic ESP32 DevKit with an SH1106 OLED or HX8347D TFT. See [Hardware](hardware/index.md)
+- **A display board.** Supported: Waveshare ESP32-S3-Touch-LCD-1.69, Waveshare ESP32-S3-Touch-LCD-1.28 or ESP32-S3-LCD-1.28 (round), a classic ESP32 DevKit with an SH1106 OLED or HX8347D TFT, or an ESP32-C3 board (SuperMini and others) with an SH1106 OLED or GC9A01 round display. See [Hardware](hardware/index.md)
 - **An always-on computer on the same network as the printer** for the Klippyface server: the Klipper Pi itself, a NUC, a NAS or a home server
 - **Chrome or Edge and a USB data cable**, to flash the board once
 
@@ -47,7 +47,7 @@ If Moonraker refuses the connection, add the server computer's IP to `trusted_cl
 
 The board then finds the server on its own. Go to step 5.
 
-A Waveshare board's screen tells you what it's doing as it goes: connecting to WiFi, looking for the server, then **Accept me on the Nodes page**. A DevKit's screen stays black until you accept it in step 5, because the board doesn't know which screen you wired up yet.
+A Waveshare board's screen tells you what it's doing as it goes: connecting to WiFi, looking for the server, then **Accept me on the Nodes page**. A DevKit's or ESP32-C3's screen stays black until you accept it in step 5, because the board doesn't know which screen you wired up yet.
 
 ### Without the flasher
 
@@ -69,7 +69,11 @@ Use this on Firefox or Safari, or if the flasher can't open the port.
 5. Set the address to **`0x0`**, choose the `-full.bin`, and click **Program**
 6. When it's done, unplug the board and plug it back in, then set up WiFi as in step 4
 
-To update a board that already runs Klippyface later, either use the flasher again (it resets the board's settings, so enter WiFi again when it asks; the server still knows the board, so there's nothing to accept) or flash the plain `.bin` (no `-full`) by hand at `0x10000`, which keeps the settings.
+### Updating a board later
+
+Plug it in, open the flasher, pick the same board and click **Install**. The flasher sees that the board already runs Klippyface and offers **Update**, which keeps its WiFi, name and server address: the board restarts and reconnects on its own. If it offers Install instead (boards on firmware older than 0.8.0), leave **erase** unticked to keep the settings.
+
+By hand, flash the plain `.bin` (no `-full`) at `0x10000`, which also keeps the settings. The `-full.bin` at `0x0` resets them.
 
 ## 4. Connect the display to WiFi (if the flasher didn't)
 
@@ -80,13 +84,13 @@ Only needed if you skipped the flasher's WiFi step or flashed by hand.
 3. **Leave "Server address" blank.** The display finds the server on your network by itself
 4. Optionally give it a name, then tap **Save & Reboot**
 
-A Waveshare board's screen now shows it connecting, then **Accept me on the Nodes page**. A DevKit's stays black until it's accepted.
+A Waveshare board's screen now shows it connecting, then **Accept me on the Nodes page**. A DevKit's or ESP32-C3's stays black until it's accepted.
 
 ## 5. Accept the display
 
 In the web UI, open **Nodes**. Within a few seconds the board appears under **Pending**.
 
-Click **Accept**. Check the name and the display: Waveshare boards get theirs filled in; on a DevKit, pick the screen you wired up. Confirm, and the display gets its faces and starts showing your printer's state.
+Click **Accept**. Check the name and the display: Waveshare boards get theirs filled in; on a DevKit or ESP32-C3, pick the screen you wired up. Confirm, and the display gets its faces and starts showing your printer's state.
 
 That's it. For each extra display, repeat steps 3 and 5.
 
