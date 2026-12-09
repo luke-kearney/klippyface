@@ -78,6 +78,11 @@ static const int8_t DEFAULT_SPI_SCLK = 4;
 static const int8_t POWER_HOLD_PIN = -1;
 static const int8_t TOUCH_INT_PIN = -1;
 static const int8_t TOUCH_RST_PIN = -1;
+// The display is wired by the user, so nothing can be drawn before the config
+static const char* const BOARD_DISPLAY_DRIVER = nullptr;
+static const int16_t BOARD_DISPLAY_WIDTH = 0;
+static const int16_t BOARD_DISPLAY_HEIGHT = 0;
+static const char* const BOARD_DISPLAY_BUS = "{}";
 
 #else
 // Classic ESP32 dev board (VSPI and the Arduino default I2C pins)

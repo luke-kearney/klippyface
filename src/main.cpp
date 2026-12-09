@@ -363,7 +363,7 @@ void setup() {
     configQueue = xQueueCreate(2, sizeof(char*));
     displayManager.begin();
     xTaskCreatePinnedToCore(
-        displayTask, "displayTask", 8192, nullptr, 10, &displayTaskHandle, 1);
+        displayTask, "displayTask", 8192, nullptr, 10, &displayTaskHandle, portNUM_PROCESSORS - 1);
 
     // Provisioning check: if not configured, start captive portal
     if (!Settings::isProvisioned()) {

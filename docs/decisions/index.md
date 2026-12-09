@@ -561,6 +561,9 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Decision:** One `esp32c3` env (`esp32-c3-devkitm-1`, 160 MHz, dio flash, USB CDC serial) for every generic C3 board instead of one per board: they have no built-in display, so there are no panel pins to put in `Board.h`. Its fallbacks are I2C on 5/6, avoiding the C3's usual 8/9 (BOOT and, on the SuperMini, the LED), and SPI on the C3's FSPI pins (MOSI 7, SCLK 4, MISO 2). `displayTask` is pinned to the last core, which is still core 1 on the other chips. The parallel bus is compiled only for ESP32/S2/S3 and logs an error elsewhere. CI and releases build it; dev builds don't. The server gets two presets for the board name, `esp32c3-sh1106` and `esp32c3-gc9a01`, with the pins the SuperMini was tested with.
 
 **Consequences:** One more binary per release. With two presets the server can't pick one, so accepting a C3 asks which display it has, as for the classic ESP32. There is no flasher entry yet, so a C3 is flashed with the `-full.bin`. Verified on a SuperMini with an SH1106 OLED and a GC9A01 round module (one without a backlight pin, so the GPIO0 dimming is untested); Improv over the C3's native USB serial is not.
+
+---
+
 ## 2026-12-09: Built-in status screen, and the server says goodbye
 
 **Context:** A node drew nothing until the server's config arrived, so a board that couldn't join WiFi or find the server was a black screen, and the only way to tell why was a serial log. A user's third board would not stay on WiFi and there was nothing to go on (#26).
