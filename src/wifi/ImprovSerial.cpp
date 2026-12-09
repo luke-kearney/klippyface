@@ -3,6 +3,7 @@
 #include <WiFi.h>
 
 #include "config/Settings.h"
+#include "display/NodeStatus.h"
 #include "KlippyfaceVersion.h"
 
 static const char* TAG = "IMPROV";
@@ -41,6 +42,8 @@ static unsigned long lastByteAt = 0;
 
 #if CONFIG_IDF_TARGET_ESP32S3
 static const char* CHIP_FAMILY = "ESP32-S3";
+#elif CONFIG_IDF_TARGET_ESP32C3
+static const char* CHIP_FAMILY = "ESP32-C3";
 #else
 static const char* CHIP_FAMILY = "ESP32";
 #endif
@@ -149,8 +152,12 @@ void ImprovSerial::handleWifiSettings(const uint8_t* data, uint8_t len) {
     String oldSsid = Settings::getWifiSsid();
     String oldPassword = Settings::getWifiPassword();
 
+    // During setup nothing else updates the status screen
+    if (!wasProvisioned) NodeStatus::set(NodeStatus::WifiConnecting, ssid.c_str());
+
     if (!tryConnect(ssid, password)) {
         Serial.printf("[%s] Could not connect to \"%s\"\n", TAG, ssid.c_str());
+        if (!wasProvisioned) NodeStatus::set(NodeStatus::Setup, ("Couldn't join " + ssid).c_str());
         if (wasProvisioned && oldSsid.length() > 0) {
             WiFi.begin(oldSsid.c_str(), oldPassword.c_str());
         } else {

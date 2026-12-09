@@ -2,7 +2,9 @@
 #include "display/Renderer.h"
 #include "display/Sprite.h"
 #include "display/DisplayFactory.h"
+#include "display/StatusScreen.h"
 #include "config/Board.h"
+#include "config/Settings.h"
 #include <ArduinoJson.h>
 #include <Wire.h>
 #include <SPI.h>
@@ -24,8 +26,30 @@ void DisplayManager::cleanup() {
     _sprites.clear();
 }
 
+// The board's own panel, for the status screen until the server's config
+// replaces it. Boards without one draw nothing until then.
 void DisplayManager::buildBootDisplay() {
-    Serial.printf("[%s] No boot display — waiting for server config\n", TAG);
+    if (!BOARD_DISPLAY_DRIVER) {
+        Serial.printf("[%s] No built-in display — waiting for server config\n", TAG);
+        return;
+    }
+
+    JsonDocument busDoc;
+    deserializeJson(busDoc, BOARD_DISPLAY_BUS);
+    JsonObject busObj = busDoc.as<JsonObject>();
+
+    DisplaySlot slot;
+    slot.id = "boot";
+    slot.boot = true;
+    slot.driver = createDriver(BOARD_DISPLAY_DRIVER, busObj,
+                               BOARD_DISPLAY_WIDTH, BOARD_DISPLAY_HEIGHT, Settings::getBootRotation());
+    if (!slot.driver || !slot.driver->init()) {
+        Serial.printf("[%s] Built-in %s display failed to start\n", TAG, BOARD_DISPLAY_DRIVER);
+        delete slot.driver;
+        return;
+    }
+    _slots.push_back(slot);
+    Serial.printf("[%s] Built-in %s display up for the status screen\n", TAG, BOARD_DISPLAY_DRIVER);
 }
 
 bool DisplayManager::begin() {
@@ -90,12 +114,10 @@ void DisplayManager::applyContent(const NodeConfig& config) {
         String current = slot.engine.currentGroupId();
         configureEngine(slot, config.displays[i], config);
         slot.brightness = config.displays[i].brightness;
-        slot.driver->setBrightness(slot.brightness);
         if (!_screenSaverActive && !current.isEmpty() && current != slot.engine.currentGroupId()
             && config.library_groups.count(current))
             slot.engine.switchToGroup(current);
         slot.lastRenderedFrame = nullptr;
-        if (_screenSaverActive) slot.driver->powerSave(false);
     }
 }
 
@@ -128,6 +150,13 @@ void DisplayManager::configureEngine(DisplaySlot& slot, const DisplaySlotConfig&
 
     slot.engine.configure(usedGroups, defaultGroup, dispConfig.triggers);
 
+    auto mapped = [&](const char* trigger) {
+        auto it = dispConfig.triggers.find(trigger);
+        return it != dispConfig.triggers.end() && usedGroups.count(it->second) > 0;
+    };
+    slot.hasWifiFace = mapped("wifi:disconnected");
+    slot.hasServerFace = mapped("server:disconnected");
+
     Serial.printf("[%s] Display '%s': %s %dx%d, %u groups, brightness %u%%\n",
                   TAG, slot.id.c_str(),
                   dispConfig.driver_type.c_str(),
@@ -147,6 +176,14 @@ bool DisplayManager::applyConfig(const NodeConfig& config) {
         _screenSaverActive = false;
         logHeap();
         return true;
+    }
+
+    // Nothing to replace the built-in panel with: keep it, to say so
+    if (config.displays.empty() && !_slots.empty() && _slots[0].boot) {
+        Serial.printf("[%s] Config has no displays — keeping the status screen\n", TAG);
+        _configVersion = config.config_version;
+        _configState = ConfigState::Empty;
+        return false;
     }
 
     cleanup();
@@ -243,7 +280,6 @@ bool DisplayManager::applyConfig(const NodeConfig& config) {
 
         slot.hardwareKey = hardwareKey(dispConfig);
         slot.brightness = dispConfig.brightness;
-        slot.driver->setBrightness(slot.brightness);
         configureEngine(slot, dispConfig, config);
         _slots.push_back(slot);
     }
@@ -257,6 +293,12 @@ bool DisplayManager::applyConfig(const NodeConfig& config) {
     Serial.printf("[%s] Config applied: %u displays, %u sprites (%s)\n",
                   TAG, (unsigned)_slots.size(), (unsigned)_sprites.size(),
                   ok ? "OK" : "NO DISPLAYS");
+    if (!ok) buildBootDisplay();
+    _configState = ok ? ConfigState::Loaded : ConfigState::Empty;
+    // The built-in panel's rotation, for the status screen on the next boot
+    if (ok && BOARD_DISPLAY_DRIVER && config.displays[0].driver_type == BOARD_DISPLAY_DRIVER)
+        Settings::setBootRotation(config.displays[0].rotation);
+    applyPower();
     logHeap();
     return ok;
 }
@@ -276,16 +318,11 @@ void DisplayManager::applySleepSettings(const NodeConfig& config) {
 // Off, or dimmed and still drawing: a display with a group on "screen:sleep"
 // shows it, the others keep their current face.
 void DisplayManager::sleep() {
-    for (auto& slot : _slots) {
-        if (!slot.driver) continue;
-        if (_sleepDim) {
-            slot.driver->setBrightness(min(slot.brightness, _sleepBrightness));
-            slot.engine.onTrigger("screen:sleep");
-        } else {
-            slot.driver->powerSave(true);
-        }
+    if (_sleepDim) {
+        for (auto& slot : _slots) slot.engine.onTrigger("screen:sleep");
     }
     _screenSaverActive = true;
+    applyPower();
     Serial.printf("[%s] Screen sleep (%s) after %lums inactivity\n",
                   TAG, _sleepDim ? "dim" : "off", _sleepAfterMs);
 }
@@ -293,24 +330,147 @@ void DisplayManager::sleep() {
 void DisplayManager::wake() {
     // Restart on the current printer state's face, not whatever the wake command maps to
     String state = _printerState.text("klippyface.state");
+    // Still offline: back to the face for that, which a reset would lose
+    const char* offline = nullptr;
+    if (_stage == NodeStatus::WifiConnecting) offline = "wifi:disconnected";
+    else if (_stage == NodeStatus::FindingServer || _stage == NodeStatus::ServerConnecting
+             || _stage == NodeStatus::ServerOffline) offline = "server:disconnected";
     for (auto& slot : _slots) {
-        if (slot.driver) {
-            slot.driver->setBrightness(slot.brightness);
-            slot.driver->powerSave(false);
-        }
         slot.engine.resetToDefault();
         if (!state.isEmpty()) slot.engine.onTrigger("state:" + state);
+        if (offline) slot.engine.onTrigger(offline);
+        slot.lastRenderedFrame = nullptr;
     }
+    if (_screenSaverActive) Serial.printf("[%s] Woken from screen sleep\n", TAG);
     _screenSaverActive = false;
-    Serial.printf("[%s] Woken from screen sleep\n", TAG);
+    applyPower();
+}
+
+// Backlight and panel power for every display, from what it is showing: the
+// status screen follows the status timers, faces follow the node's sleep settings.
+void DisplayManager::applyPower() {
+    for (auto& slot : _slots) {
+        if (!slot.driver) continue;
+
+        uint8_t brightness = slot.brightness;
+        bool off;
+        if (slot.showsStatus) {
+            off = _statusPhase == StatusPhase::Off;
+            if (_statusPhase == StatusPhase::Dim) brightness = min(brightness, (uint8_t)STATUS_DIM_PERCENT);
+        } else {
+            off = _screenSaverActive && !_sleepDim;
+            if (_screenSaverActive && _sleepDim) brightness = min(brightness, _sleepBrightness);
+        }
+
+        if (brightness != slot.appliedBrightness) {
+            slot.driver->setBrightness(brightness);
+            slot.appliedBrightness = brightness;
+        }
+        if (off != slot.appliedOff) {
+            slot.driver->powerSave(off);
+            slot.appliedOff = off;
+            // Whatever was on the panel before is stale by now
+            slot.statusDrawn = false;
+        }
+    }
+}
+
+static bool serverUnreachable(NodeStatus::Stage stage) {
+    return stage == NodeStatus::FindingServer || stage == NodeStatus::ServerConnecting
+        || stage == NodeStatus::ServerOffline;
+}
+
+// Decides whether the status screen is up, on which displays, and how bright.
+void DisplayManager::updateStatusMode(NodeStatus::Stage stage, bool wakePressed, uint32_t now) {
+    NodeStatus::Stage previous = _stage;
+    _stage = stage;
+
+    bool offline = stage != NodeStatus::Online;
+    bool stopped = stage == NodeStatus::ServerStopped;
+    if (!offline) _offlineSince = 0;
+    else if (_offlineSince == 0) _offlineSince = now ? now : 1;
+
+    // No faces to show, or offline long enough that it isn't a blip. A server
+    // that said goodbye turns the screens off straight away.
+    bool active = offline && (_configState != ConfigState::Loaded || stopped
+                              || now - _offlineSince >= STATUS_AFTER_MS);
+
+    if (active && !_statusActive) {
+        _statusSince = now;
+        if (stopped) {
+            _statusPhase = StatusPhase::Off;
+        } else if (!_screenSaverActive) {
+            _statusPhase = StatusPhase::Full;
+        } else if (_sleepDim) {
+            // Screens already asleep stay that way: no lighting up a dark room
+            _statusPhase = StatusPhase::Dim;
+            _statusSince = now - STATUS_DIM_MS;
+        } else {
+            _statusPhase = StatusPhase::Off;
+        }
+        Serial.printf("[%s] Status screen up\n", TAG);
+    } else if (active && stage != previous) {
+        bool connected = stage == NodeStatus::Pending || stage == NodeStatus::LoadingConfig
+                      || stage == NodeStatus::NoDisplays;
+        if (stopped) {
+            _statusPhase = StatusPhase::Off;
+        } else if (previous == NodeStatus::ServerStopped && connected) {
+            // The server is back but there are still no faces: say why
+            _statusPhase = StatusPhase::Full;
+            _statusSince = now;
+        }
+    }
+
+    if (active && wakePressed) {
+        _statusPhase = StatusPhase::Full;
+        _statusSince = now;
+    }
+    if (active && _statusPhase != StatusPhase::Off) {
+        unsigned long shown = now - _statusSince;
+        StatusPhase phase = shown >= STATUS_OFF_MS ? StatusPhase::Off
+                          : shown >= STATUS_DIM_MS ? StatusPhase::Dim : StatusPhase::Full;
+        if (phase != _statusPhase) {
+            _statusPhase = phase;
+            Serial.printf("[%s] Status screen %s\n", TAG, phase == StatusPhase::Off ? "off" : "dimmed");
+        }
+    }
+
+    bool hadFaces = _configState == ConfigState::Loaded;
+    for (auto& slot : _slots) {
+        bool faceCovers = hadFaces && !stopped
+            && ((stage == NodeStatus::WifiConnecting && slot.hasWifiFace)
+                || (serverUnreachable(stage) && slot.hasServerFace));
+        bool shows = active && !faceCovers;
+        if (shows != slot.showsStatus) {
+            slot.showsStatus = shows;
+            slot.statusDrawn = false;
+            slot.lastRenderedFrame = nullptr;
+        }
+    }
+
+    if (!active && _statusActive) {
+        Serial.printf("[%s] Status screen down\n", TAG);
+        _statusActive = false;
+        _lastActivity = now;
+        wake();
+    }
+    _statusActive = active;
+    applyPower();
 }
 
 void DisplayManager::tickAll(uint32_t now) {
+    bool wakePressed = _wakeRequested;
+    updateStatusMode(NodeStatus::get().stage, wakePressed, now);
+
     // Phase A — Process CmdMessage queue (wake if sleeping)
     if (_cmdQueue) {
         CmdMessage cmd;
         while (xQueueReceive(_cmdQueue, &cmd, 0) == pdTRUE) {
-            if (_screenSaverActive) wake();
+            // A lost connection changes the face but doesn't light up sleeping screens
+            bool quiet = cmd.type == CmdMessage::TriggerChange
+                && (strcmp(cmd.data, "wifi:disconnected") == 0
+                    || strcmp(cmd.data, "server:disconnected") == 0);
+            if (_screenSaverActive && !quiet) wake();
 
             switch (cmd.type) {
                 case CmdMessage::TriggerChange:
@@ -329,12 +489,12 @@ void DisplayManager::tickAll(uint32_t now) {
                     }
                     break;
             }
-            _lastActivity = now;
+            if (!quiet) _lastActivity = now;
         }
     }
 
     // A touch or button press counts as activity
-    if (_wakeRequested) {
+    if (wakePressed) {
         _wakeRequested = false;
         if (_screenSaverActive) wake();
         _lastActivity = now;
@@ -349,11 +509,32 @@ void DisplayManager::tickAll(uint32_t now) {
         sleep();
     }
 
-    // Phase C — Render (skip while the screens are off; dimmed ones keep drawing)
-    if (_screenSaverActive && !_sleepDim) return;
-
+    // Phase C — Render (skip screens that are off; dimmed ones keep drawing)
+    NodeStatus::Snapshot status;
+    bool statusRead = false;
     for (auto& slot : _slots) {
         if (!slot.driver) continue;
+
+        if (slot.showsStatus) {
+            if (_statusPhase == StatusPhase::Off) continue;
+            if (!statusRead) {
+                status = NodeStatus::get();
+                statusRead = true;
+            }
+            uint32_t dots = statusAnimates(status.stage) ? now / STATUS_DOT_MS : 0;
+            if (slot.statusDrawn && status.version == slot.statusVersion && dots == slot.statusDots)
+                continue;
+            for (uint8_t band = 0; band < slot.driver->bandCount(); band++) {
+                slot.driver->beginBand(band);
+                renderStatus(*slot.driver, status, dots);
+                slot.driver->show();
+            }
+            slot.statusDrawn = true;
+            slot.statusVersion = status.version;
+            slot.statusDots = dots;
+            continue;
+        }
+        if (_screenSaverActive && !_sleepDim) continue;
 
         const Frame* frame = slot.engine.tick(now);
         if (!frame) continue;

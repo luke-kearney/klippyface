@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [esp32dev, esp32s3-ws-lcd169, esp32s3-ws-lcd128, esp32s3-ws-touch-lcd128]
+        env: [esp32dev, esp32s3-ws-lcd169, esp32s3-ws-lcd128, esp32s3-ws-touch-lcd128, esp32c3]
     steps:
       - uses: actions/checkout@v4
         with:

@@ -553,3 +553,23 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** A frame with a scrolling value is redrawn about three times a second. The Web UI preview uses short sample values and doesn't scroll. Used weight follows the active spool, so on a multi-tool print it weighs everything as that spool's filament.
 
 ---
+
+## 2026-12-08: Generic ESP32-C3 boards get a build
+
+**Context:** ESP32-C3 SuperMini boards are small and cheap, and drive the same SH1106 and GC9A01 displays, but no build targeted the C3. It is a single-core RISC-V chip, so `displayTask`, pinned to core 1, was never created; its BOOT button is GPIO9, not GPIO0; and the GFX library has no 8-bit parallel bus for it.
+
+**Decision:** One `esp32c3` env (`esp32-c3-devkitm-1`, 160 MHz, dio flash, USB CDC serial) for every generic C3 board instead of one per board: they have no built-in display, so there are no panel pins to put in `Board.h`. Its fallbacks are I2C on 5/6, avoiding the C3's usual 8/9 (BOOT and, on the SuperMini, the LED), and SPI on the C3's FSPI pins (MOSI 7, SCLK 4, MISO 2). `displayTask` is pinned to the last core, which is still core 1 on the other chips. The parallel bus is compiled only for ESP32/S2/S3 and logs an error elsewhere. CI and releases build it; dev builds don't. The server gets two presets for the board name, `esp32c3-sh1106` and `esp32c3-gc9a01`, with the pins the SuperMini was tested with.
+
+**Consequences:** One more binary per release. With two presets the server can't pick one, so accepting a C3 asks which display it has, as for the classic ESP32. There is no flasher entry yet, so a C3 is flashed with the `-full.bin`. Verified on a SuperMini with an SH1106 OLED and a GC9A01 round module (one without a backlight pin, so the GPIO0 dimming is untested); Improv over the C3's native USB serial is not.
+
+---
+
+## 2026-12-09: Built-in status screen, and the server says goodbye
+
+**Context:** A node drew nothing until the server's config arrived, so a board that couldn't join WiFi or find the server was a black screen, and the only way to tell why was a serial log. A user's third board would not stay on WiFi and there was nothing to go on (#26).
+
+**Decision:** Each Waveshare build carries its panel in `Board.h` and draws a built-in status screen from boot: setup, WiFi (with the reason for the last failure, from the disconnect code), looking for the server, waiting to be accepted, loading. The server tells a pending node it is pending (`node_status`), and tells every node when it is stopping on purpose (`server_shutdown`). With a config loaded, the status screen takes over after 30 s offline unless the display has a face mapped for that state; after `server_shutdown` the screens just turn off. The status screen dims at 5 minutes and turns off at 15, on fixed timers, on every board; touch or BOOT brings it back. Only the panel's rotation is kept in NVS; caching the whole display config is left for later.
+
+**Consequences:** The first config rebuilds the panel driver, so there is one blink between the status screen and the first face. `esp32dev` still shows nothing before its config, because its display is wired by the user. A node that reboots while the server is down has forgotten the goodbye and shows "no server" until its timers turn it off. A lost WiFi or server no longer wakes sleeping screens. New firmware on an older server can't tell pending from slow, and says "Loading faces" with a hint. A hard-killed server looks like a crash, which is what it is.
+
+---
