@@ -50,6 +50,46 @@ void WifiManager::tick() {
     }
 }
 
+// Short enough for one line of the status screen
+static const char* reasonText(uint8_t reason) {
+    switch (reason) {
+        case WIFI_REASON_NO_AP_FOUND:
+            return "Network not found";
+        case WIFI_REASON_AUTH_FAIL:
+        case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_MIC_FAILURE:
+            return "Wrong password?";
+        case WIFI_REASON_AUTH_EXPIRE:
+        case WIFI_REASON_ASSOC_EXPIRE:
+            return "Router didn't reply";
+        case WIFI_REASON_ASSOC_FAIL:
+        case WIFI_REASON_ASSOC_TOOMANY:
+        case WIFI_REASON_NOT_AUTHED:
+        case WIFI_REASON_NOT_ASSOCED:
+            return "Router refused";
+        case WIFI_REASON_BEACON_TIMEOUT:
+            return "Signal lost";
+        case WIFI_REASON_CONNECTION_FAIL:
+            return "Couldn't connect";
+        default:
+            return nullptr;
+    }
+}
+
+String WifiManager::failureText() const {
+    if (isConnected()) return "";
+
+    unsigned long associatedAt = _associatedAt;
+    if (associatedAt != 0 && millis() - associatedAt > NO_ADDRESS_AFTER_MS)
+        return "No IP from router";
+
+    uint8_t reason = _lastReason;
+    if (reason == 0) return "";
+    const char* text = reasonText(reason);
+    return text ? String(text) : "Failed (code " + String(reason) + ")";
+}
+
 bool WifiManager::isConnected() const {
     return WiFi.status() == WL_CONNECTED;
 }
@@ -77,22 +117,35 @@ bool WifiManager::waitForConnection(TickType_t timeout) {
     return (bits & EVENT_CONNECTED) != 0;
 }
 
-void WifiManager::onWiFiEvent(WiFiEvent_t event) {
+void WifiManager::onWiFiEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
     if (!gInstance) return;
 
     switch (event) {
+        case ARDUINO_EVENT_WIFI_STA_CONNECTED:
+            gInstance->_associatedAt = millis() ? millis() : 1;
+            break;
+
         case ARDUINO_EVENT_WIFI_STA_GOT_IP:
-            Serial.printf("[%s] Connected, IP: %s\n", TAG,
-                          WiFi.localIP().toString().c_str());
+            Serial.printf("[%s] Connected, IP: %s, signal %d dBm\n", TAG,
+                          WiFi.localIP().toString().c_str(), WiFi.RSSI());
+            gInstance->_associatedAt = 0;
+            gInstance->_lastReason = 0;
             xEventGroupClearBits(gInstance->_eventGroup, EVENT_DISCONNECTED);
             xEventGroupSetBits(gInstance->_eventGroup, EVENT_CONNECTED);
             break;
 
-        case ARDUINO_EVENT_WIFI_STA_DISCONNECTED:
-            Serial.printf("[%s] Disconnected\n", TAG);
+        case ARDUINO_EVENT_WIFI_STA_DISCONNECTED: {
+            uint8_t reason = info.wifi_sta_disconnected.reason;
+            const char* text = reasonText(reason);
+            Serial.printf("[%s] Disconnected (reason %u%s%s)\n", TAG, reason,
+                          text ? ": " : "", text ? text : "");
+            gInstance->_associatedAt = 0;
+            // Our own reconnect() drops the link first: that isn't the reason it's failing
+            if (reason != WIFI_REASON_ASSOC_LEAVE) gInstance->_lastReason = reason;
             xEventGroupClearBits(gInstance->_eventGroup, EVENT_CONNECTED);
             xEventGroupSetBits(gInstance->_eventGroup, EVENT_DISCONNECTED);
             break;
+        }
 
         default:
             break;

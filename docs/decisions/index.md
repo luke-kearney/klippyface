@@ -553,3 +553,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** A frame with a scrolling value is redrawn about three times a second. The Web UI preview uses short sample values and doesn't scroll. Used weight follows the active spool, so on a multi-tool print it weighs everything as that spool's filament.
 
 ---
+
+## 2026-12-09: Built-in status screen, and the server says goodbye
+
+**Context:** A node drew nothing until the server's config arrived, so a board that couldn't join WiFi or find the server was a black screen, and the only way to tell why was a serial log. A user's third board would not stay on WiFi and there was nothing to go on (#26).
+
+**Decision:** Each Waveshare build carries its panel in `Board.h` and draws a built-in status screen from boot: setup, WiFi (with the reason for the last failure, from the disconnect code), looking for the server, waiting to be accepted, loading. The server tells a pending node it is pending (`node_status`), and tells every node when it is stopping on purpose (`server_shutdown`). With a config loaded, the status screen takes over after 30 s offline unless the display has a face mapped for that state; after `server_shutdown` the screens just turn off. The status screen dims at 5 minutes and turns off at 15, on fixed timers, on every board; touch or BOOT brings it back. Only the panel's rotation is kept in NVS; caching the whole display config is left for later.
+
+**Consequences:** The first config rebuilds the panel driver, so there is one blink between the status screen and the first face. `esp32dev` still shows nothing before its config, because its display is wired by the user. A node that reboots while the server is down has forgotten the goodbye and shows "no server" until its timers turn it off. A lost WiFi or server no longer wakes sleeping screens. New firmware on an older server can't tell pending from slow, and says "Loading faces" with a hint. A hard-killed server looks like a crash, which is what it is.
+
+---

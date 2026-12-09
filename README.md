@@ -101,7 +101,7 @@ Working today: everything under [What it does](#what-it-does). Still partial or 
 
 - **Multi-tool printers:** tool and per-tool filament values exist but have only run against a simulated printer ([#22](https://github.com/luke-kearney/klippyface/issues/22), [#23](https://github.com/luke-kearney/klippyface/issues/23))
 - **Presets** (night mode, schedules) can be edited but aren't applied to displays yet ([#2](https://github.com/luke-kearney/klippyface/issues/2))
-- **Nothing on screen until a display is accepted:** no boot or setup screens yet ([#26](https://github.com/luke-kearney/klippyface/issues/26))
+- **A display forgets its faces when it restarts:** it shows its status screen until the server answers, and a DevKit's screen stays dark until then ([#26](https://github.com/luke-kearney/klippyface/issues/26))
 - **Progress bars and richer temperature elements** are planned ([#3](https://github.com/luke-kearney/klippyface/issues/3), [#4](https://github.com/luke-kearney/klippyface/issues/4))
 
 Each [release](https://github.com/luke-kearney/klippyface/releases)'s notes say what was and wasn't tested on hardware. Upcoming work is in [GitHub Issues](https://github.com/luke-kearney/klippyface/issues).

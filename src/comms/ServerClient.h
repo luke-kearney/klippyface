@@ -30,6 +30,12 @@ public:
     void setDisplayManager(DisplayManager* dm) { _display = dm; }
     void reannounce();
     bool isConnected() const { return _connected; }
+    // "host:port" of the server it's set to; empty before begin()
+    String address() const { return _host.isEmpty() ? String() : _host + ":" + String(_port); }
+    // Connected, but the server has this node waiting to be accepted
+    bool isPending() const { return _connected && _pending; }
+    // The server said it was shutting down, and hasn't been heard from since
+    bool serverStopped() const { return _serverStopped; }
     // As last reported by the server (Moonraker up and Klipper ready)
     bool isMoonrakerConnected() const { return _connected && _moonrakerConnected; }
 
@@ -42,6 +48,8 @@ private:
     DisplayManager* _display = nullptr;
     bool _connected = false;
     bool _moonrakerConnected = false;
+    bool _pending = false;
+    bool _serverStopped = false;
     String _printerState;   // last klippyface.state, to fire state:* triggers on change
     // Set by refresh_config / stale config_status; tick() runs one fetch for any
     // number of requests, outside the WebSocket callback.

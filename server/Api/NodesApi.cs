@@ -20,6 +20,9 @@ public static class NodesApi
         {
             if (!ctx.WebSockets.IsWebSocketRequest)
                 return Results.BadRequest("Expected a WebSocket request");
+            // Nodes were just told the server is stopping: a quick reconnect would undo that
+            if (app.Lifetime.ApplicationStopping.IsCancellationRequested)
+                return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
 
             var ws = await ctx.WebSockets.AcceptWebSocketAsync();
             await HandleNodeWebSocket(ws, id, statusService, relay, scopeFactory, log);
@@ -348,7 +351,13 @@ public static class NodesApi
                                     node.FirmwareVersion is "" ? "unknown" : node.FirmwareVersion);
                                 created = false;
                             }
-                            // Pending nodes get no config, refresh or printer state
+                            // Pending nodes get no config, refresh or printer state: only
+                            // this, so their status screen can say what they're waiting for
+                            await statusService.SendToNodeAsync(macAddress, new JsonObject
+                            {
+                                ["type"] = "node_status",
+                                ["status"] = "pending",
+                            });
                             break;
                         }
                         if (pending)

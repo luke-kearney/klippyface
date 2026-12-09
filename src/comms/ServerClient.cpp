@@ -99,6 +99,7 @@ void ServerClient::handleWSEvent(WStype_t type, uint8_t* payload, size_t length)
         case WStype_DISCONNECTED:
             _connected = false;
             _moonrakerConnected = false;
+            _pending = false;
             if (payload && length > 0) {
                 Serial.printf("[%s] Disconnected: %s\n", TAG, (const char*)payload);
             } else {
@@ -201,8 +202,20 @@ void ServerClient::handleTextMessage(uint8_t* payload, size_t length) {
     const char* type = doc["type"].as<const char*>();
     if (!type) return;
 
-    if (strcmp(type, "refresh_config") == 0) {
+    // Anything but a goodbye means the server is (back) up
+    if (strcmp(type, "server_shutdown") == 0) {
+        Serial.printf("[%s] Server is shutting down\n", TAG);
+        _serverStopped = true;
+        return;
+    }
+    _serverStopped = false;
+
+    if (strcmp(type, "node_status") == 0) {
+        _pending = strcmp(doc["status"] | "", "pending") == 0;
+        if (_pending) Serial.printf("[%s] Waiting to be accepted on the server's Nodes page\n", TAG);
+    } else if (strcmp(type, "refresh_config") == 0) {
         Serial.printf("[%s] Server requested config refresh\n", TAG);
+        _pending = false;
         _fetchPending = true;
     } else if (strcmp(type, "refresh_library") == 0) {
         Serial.printf("[%s] Server requested library refresh (not yet implemented)\n", TAG);
@@ -214,6 +227,7 @@ void ServerClient::handleTextMessage(uint8_t* payload, size_t length) {
     } else if (strcmp(type, "display_cmd") == 0) {
         handleDisplayCommand(doc);
     } else if (strcmp(type, "config_status") == 0) {
+        _pending = false;
         bool upToDate = doc["up_to_date"].as<bool>();
         if (upToDate) {
             Serial.printf("[%s] Config is up to date — no fetch needed\n", TAG);
