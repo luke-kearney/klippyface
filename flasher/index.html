@@ -175,9 +175,13 @@
   // Every build reports itself as "Klippyface" over Improv, while the
   // manifests carry the board in their name. Treat them as the same firmware,
   // so a board that already runs Klippyface gets Update (no erase) and not
-  // Install.
+  // Install. Only when the chip matches the board picked above: with the
+  // wrong one picked, the dialog offers Install and then refuses the chip.
+  // Boards that share a chip (the two round 1.28") can't be told apart here.
   button.overrides = {
-    checkSameFirmware: (manifest, info) => info.firmware === 'Klippyface',
+    checkSameFirmware: (manifest, info) =>
+      info.firmware === 'Klippyface' &&
+      manifest.builds.some((build) => build.chipFamily === info.chipFamily),
   };
 
   document.getElementById('boards').addEventListener('change', (e) => {
