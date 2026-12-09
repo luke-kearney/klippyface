@@ -26,6 +26,8 @@ export interface Node {
   sleepBrightness: number
   /** Brightness of every screen on the node, 0-100 %; each display's own brightness scales within it. */
   brightness: number
+  /** The printer the node shows; absent (or null) follows the default printer. */
+  printerId?: string | null
   isOnline: boolean
   /** Chip temperature in °C from the last heartbeat; null while offline or on boards without a usable sensor. */
   chipTemperature: number | null
@@ -49,7 +51,7 @@ export interface ServerVersion {
   updateAvailable: boolean
 }
 
-/** A data key the editor offers for this printer (GET /api/moonraker/data-keys). */
+/** A data key the editor offers, from any of the printers (GET /api/printers/data-keys). */
 export interface DataKey {
   key: string
   label: string

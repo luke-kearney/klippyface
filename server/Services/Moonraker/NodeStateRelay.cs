@@ -6,35 +6,42 @@ using Klippyface.Server.Data;
 namespace Klippyface.Server.Services.Moonraker;
 
 /// <summary>
-/// Passes printer state from <see cref="MoonrakerService"/> to nodes over their
-/// WebSocket. Each node gets only the keys its faces bind to (plus the print
-/// state that drives triggers): a full snapshot on hello, then changes.
+/// Passes printer state from each printer's <see cref="MoonrakerService"/> to the
+/// nodes that follow it, over their WebSocket. Each node gets only the keys its
+/// faces bind to (plus the print state that drives triggers): a full snapshot on
+/// hello, then changes.
 /// </summary>
 public sealed class NodeStateRelay(
     NodeStatusService nodes,
-    PrinterStateStore store,
+    IPrinterDirectory printers,
     IServiceScopeFactory scopes,
-    ILogger<NodeStateRelay> log) : IPrinterStateListener
+    ILogger<NodeStateRelay> log) : IPrinterEvents
 {
     /// <summary>Drives the node's state:* triggers, so every node gets it.</summary>
     public const string PrintStateKey = PrinterStateStore.DisplayStateKey;
 
-    // Keys each node binds to, by MAC; reloaded on every hello (nodes re-announce after applying a config)
+    // Keys each node binds to, and the printer it follows ("" for none), by MAC;
+    // reloaded on every hello (nodes re-announce after applying a config) and resync
     private readonly ConcurrentDictionary<string, IReadOnlySet<string>> _keys = new();
+    private readonly ConcurrentDictionary<string, string> _printerOf = new();
     // One publish at a time, so a hello's full snapshot can't overtake (or be overtaken by) a change
     private readonly SemaphoreSlim _publish = new(1, 1);
-    private volatile bool _connected;
+    private readonly ConcurrentDictionary<string, bool> _connected = new();
 
     public async Task OnNodeHelloAsync(string mac)
     {
-        var keys = await LoadBoundKeysAsync(mac);
+        var (keys, printerId) = await LoadNodeAsync(mac);
+        var printer = printers.Resolve(printerId);
         _keys[mac] = keys;
+        _printerOf[mac] = printer ?? "";
 
         await _publish.WaitAsync();
         try
         {
-            await nodes.SendToNodeAsync(mac, StatusMessage(_connected));
-            await nodes.SendToNodeAsync(mac, StateMessage(full: true, store.Snapshot(keys)));
+            var store = printer is null ? null : printers.Store(printer);
+            var connected = printer is not null && _connected.GetValueOrDefault(printer);
+            await nodes.SendToNodeAsync(mac, StatusMessage(connected));
+            await nodes.SendToNodeAsync(mac, StateMessage(full: true, store?.Snapshot(keys) ?? []));
         }
         finally
         {
@@ -42,15 +49,29 @@ public sealed class NodeStateRelay(
         }
     }
 
-    public async Task OnStatusChangedAsync(MoonrakerStatus status)
+    /// <summary>
+    /// Send a node (or every connected node) its printer's status and a full state
+    /// again, after it moved to another printer or printers were added or removed.
+    /// </summary>
+    public async Task ResyncAsync(string? mac = null)
     {
-        if (_connected == status.Connected) return;
-        _connected = status.Connected;
+        var targets = ConnectedNodes().Where(m => mac is null || m == mac).ToList();
+        foreach (var target in targets)
+            await OnNodeHelloAsync(target);
+    }
+
+    public Task OnPrintersChangedAsync() => ResyncAsync();
+
+    public async Task OnStatusChangedAsync(string printerId, MoonrakerStatus status)
+    {
+        if (printers.Store(printerId) is null) return;   // removed
+        if (_connected.GetValueOrDefault(printerId) == status.Connected) return;
+        _connected[printerId] = status.Connected;
 
         await _publish.WaitAsync();
         try
         {
-            await Task.WhenAll(ConnectedNodes().Select(mac => nodes.SendToNodeAsync(mac, StatusMessage(status.Connected))));
+            await Task.WhenAll(NodesOf(printerId).Select(mac => nodes.SendToNodeAsync(mac, StatusMessage(status.Connected))));
         }
         finally
         {
@@ -58,13 +79,14 @@ public sealed class NodeStateRelay(
         }
     }
 
-    public async Task OnStateChangedAsync(IReadOnlyDictionary<string, JsonNode?> changes)
+    public async Task OnStateChangedAsync(string printerId, IReadOnlyDictionary<string, JsonNode?> changes)
     {
+        if (printers.Store(printerId) is null) return;
         await _publish.WaitAsync();
         try
         {
             var sends = new List<Task>();
-            foreach (var mac in ConnectedNodes())
+            foreach (var mac in NodesOf(printerId))
             {
                 if (!_keys.TryGetValue(mac, out var keys)) continue;
                 var values = changes.Where(c => keys.Contains(c.Key)).ToDictionary(c => c.Key, c => c.Value);
@@ -79,11 +101,15 @@ public sealed class NodeStateRelay(
         }
     }
 
-    public async Task OnGcodeResponseAsync(string line)
+    /// <summary>
+    /// A display: line goes to the node named by node= (whatever printer it follows),
+    /// or else to every node following the printer that printed it.
+    /// </summary>
+    public async Task OnGcodeResponseAsync(string printerId, string line)
     {
         if (DisplayCommand.TryParse(line) is not { } command) return;
 
-        var targets = command.Node is null ? ConnectedNodes().ToList() : await FindNodesAsync(command.Node);
+        var targets = command.Node is null ? NodesOf(printerId).ToList() : await FindNodesAsync(command.Node);
         log.LogInformation("Display command group={Group} set={Set} for {Targets}",
             command.Group, command.Set, targets.Count == 0 ? "no connected node" : string.Join(", ", targets));
 
@@ -93,6 +119,10 @@ public sealed class NodeStateRelay(
 
         await Task.WhenAll(targets.Select(mac => nodes.SendToNodeAsync(mac, (JsonObject)message.DeepClone())));
     }
+
+    /// <summary>Connected nodes that follow this printer.</summary>
+    private IEnumerable<string> NodesOf(string printerId) =>
+        ConnectedNodes().Where(mac => _printerOf.TryGetValue(mac, out var p) && p == printerId);
 
     private IEnumerable<string> ConnectedNodes() => nodes.GetConnectedNodeIds();
 
@@ -112,14 +142,19 @@ public sealed class NodeStateRelay(
             .ToList();
     }
 
-    /// <summary>Data keys bound by datavalue elements, or colouring elements, in any group the node's displays can show.</summary>
-    private async Task<IReadOnlySet<string>> LoadBoundKeysAsync(string mac)
+    /// <summary>
+    /// The printer the node picked (null: the default), and the data keys bound by
+    /// datavalue elements, or colouring elements, in any group its displays can show.
+    /// </summary>
+    private async Task<(IReadOnlySet<string> Keys, string? PrinterId)> LoadNodeAsync(string mac)
     {
         var keys = new HashSet<string> { PrintStateKey, PrinterStateStore.ActiveKey };
+        string? printerId = null;
         try
         {
             using var scope = scopes.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<KlippyfaceDbContext>();
+            printerId = await db.Nodes.Where(n => n.MacAddress == mac).Select(n => n.PrinterId).FirstOrDefaultAsync();
             var assignments = await db.Assignments
                 .Where(a => a.Node.MacAddress == mac)
                 .Select(a => new { a.DefaultGroup, a.TriggersJson })
@@ -155,7 +190,7 @@ public sealed class NodeStateRelay(
         {
             log.LogWarning(e, "Couldn't work out data keys for {Node}; sending print state only", mac);
         }
-        return keys;
+        return (keys, printerId);
     }
 
     private static JsonObject StatusMessage(bool connected) =>

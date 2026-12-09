@@ -46,7 +46,7 @@ RESPOND MSG="display:node=printer_face display=face_oled group=celebration set=p
 The Klippyface server reads these lines from Moonraker's console stream and sends a `display_cmd` to the matching nodes; nodes never see the console.
 
 Parameters:
-- `node` — target node: its name (case-insensitive), MAC address or id. Optional; without it every connected node switches
+- `node` — target node: its name (case-insensitive), MAC address or id, whichever printer it follows. Optional; without it every connected node following the printer that ran the macro switches
 - `display` — target display ID (not yet supported: every display on the node switches)
 - `group` — group ID to switch to
 - `set` — specific set ID within the group (optional)

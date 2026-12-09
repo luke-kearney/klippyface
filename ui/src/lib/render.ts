@@ -28,7 +28,7 @@ export function hexToRgb(hex: string): RGB {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-/** Offered when the server's list (GET /api/moonraker/data-keys) isn't available. */
+/** Offered when the server's list (GET /api/printers/data-keys) isn't available. */
 export const COMMON_DATA_KEYS: DataKey[] = [
   { key: 'print_stats.progress', label: 'Print progress', group: 'Print' },
   { key: 'klippyface.state', label: 'Printer state', group: 'Print' },
