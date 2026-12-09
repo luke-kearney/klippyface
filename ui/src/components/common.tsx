@@ -199,7 +199,7 @@ export function FirmwareUpdateBadge({
   link?: boolean
 }) {
   if (!node.firmwareUpdateAvailable) return null
-  const title = `This display runs firmware ${node.firmwareVersion}, older than the server. It keeps working; update it to get newer features. The flasher resets its WiFi settings.`
+  const title = `This display runs firmware ${node.firmwareVersion}, older than the server. It keeps working; update it to get newer features. Updating with the flasher keeps its WiFi and settings.`
   const className =
     'inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary'
   const content = (
