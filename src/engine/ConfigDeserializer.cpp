@@ -1,9 +1,34 @@
 #include "ConfigDeserializer.h"
 
+#include <esp_heap_caps.h>
+
 static const char* TAG = "CONFIG";
 
+// The parsed config lives only while it is being read into NodeConfig, and a
+// long animation makes it large: well over what the internal heap can spare.
+// ArduinoJson asks for it in pieces too small to land in PSRAM by themselves,
+// so on a board with PSRAM they are sent there. heap_caps is the only way to
+// say where memory comes from, hence no new/delete here.
+namespace {
+struct ConfigAllocator : ArduinoJson::Allocator {
+    static uint32_t caps() {
+        return psramFound() ? (MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) : MALLOC_CAP_8BIT;
+    }
+    void* allocate(size_t size) override {
+        return heap_caps_malloc(size, caps());
+    }
+    void deallocate(void* pointer) override {
+        heap_caps_free(pointer);
+    }
+    void* reallocate(void* pointer, size_t size) override {
+        return heap_caps_realloc(pointer, size, caps());
+    }
+};
+}
+
 bool ConfigDeserializer::deserialize(char* json, NodeConfig& outConfig) {
-    JsonDocument doc;
+    ConfigAllocator allocator;
+    JsonDocument doc(&allocator);
     // An element's "bar" object is 11 levels down, one past ArduinoJson's default limit
     DeserializationError error = deserializeJson(doc, json, DeserializationOption::NestingLimit(16));
 
