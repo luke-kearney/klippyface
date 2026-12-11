@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { barHit, parseBar } from '@/lib/bar'
-import { blit, createCanvas, elementBox, isMono, isRound, renderFrame } from '@/lib/render'
+import { MAX_ELEMENT_SIDE, blit, createCanvas, elementBox, isMono, isRound, renderFrame } from '@/lib/render'
 import type { Bitmap } from '@/lib/sprite'
 import type { Frame, FrameElement } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -44,6 +44,18 @@ function snapBox(box: Box, others: Box[], W: number, H: number, threshold: numbe
 
 type Guides = { x?: number; y?: number }
 
+/** Resize handles: which way each pulls (-1 left/top, 1 right/bottom, 0 not at all) and its cursor. */
+const HANDLES: [number, number, string][] = [
+  [-1, -1, 'nwse-resize'],
+  [0, -1, 'ns-resize'],
+  [1, -1, 'nesw-resize'],
+  [1, 0, 'ew-resize'],
+  [1, 1, 'nwse-resize'],
+  [0, 1, 'ns-resize'],
+  [-1, 1, 'nesw-resize'],
+  [-1, 0, 'ew-resize'],
+]
+
 interface Props {
   frame: Frame | undefined
   /** Faintly overlaid when onion skinning. */
@@ -57,6 +69,8 @@ interface Props {
   snap: boolean
   onSelect: (id: string | null) => void
   onMove: (el: FrameElement, x: number, y: number, done: boolean) => void
+  /** A sprite or image dragged by a handle to a new size (and place, from its top or left). */
+  onResize: (el: FrameElement, box: { x: number; y: number; width: number; height: number }, done: boolean) => void
   onDropSprite: (spriteId: string, x: number, y: number) => void
 }
 
@@ -71,6 +85,7 @@ export function EditorCanvas({
   snap,
   onSelect,
   onMove,
+  onResize,
   onDropSprite,
 }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
@@ -80,6 +95,7 @@ export function EditorCanvas({
   const [hoverId, setHoverId] = useState<string | null>(null)
   const [dropHint, setDropHint] = useState<{ x: number; y: number } | null>(null)
   const [guides, setGuides] = useState<Guides | null>(null)
+  const resize = useRef<{ el: FrameElement; hx: number; hy: number; startX: number; startY: number; box: Box } | null>(null)
   const drag = useRef<{ el: FrameElement; startX: number; startY: number; px: number; py: number; moved: boolean } | null>(
     null,
   )
@@ -137,6 +153,30 @@ export function EditorCanvas({
       if (p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h) return el
     }
     return null
+  }
+
+  /**
+   * The box a sprite takes when one of its handles is dragged. It keeps the
+   * shape it had, whichever handle is used; holding Shift frees the shape, so a
+   * corner sets both sides and an edge stretches one.
+   */
+  const resizeTo = (r: NonNullable<typeof resize.current>, e: React.PointerEvent) => {
+    const dx = Math.round((e.clientX - r.startX) / zoom)
+    const dy = Math.round((e.clientY - r.startY) / zoom)
+    const side = (v: number) => Math.min(MAX_ELEMENT_SIDE, Math.max(1, v))
+    let width = r.hx === 0 ? r.box.w : side(r.box.w + r.hx * dx)
+    let height = r.hy === 0 ? r.box.h : side(r.box.h + r.hy * dy)
+    if (!e.shiftKey) {
+      // The side dragged further sets the scale; an edge only has the one
+      const byWidth = r.hy === 0 || (r.hx !== 0 && Math.abs(width / r.box.w - 1) > Math.abs(height / r.box.h - 1))
+      const scale = byWidth ? width / r.box.w : height / r.box.h
+      width = side(Math.round(r.box.w * scale))
+      height = side(Math.round(r.box.h * scale))
+    }
+    // The side opposite the handle stays put; dragged by an edge, the other way grows about its middle
+    const along = (pull: number, start: number, was: number, now: number) =>
+      pull === -1 ? start + was - now : pull === 0 ? start + Math.round((was - now) / 2) : start
+    return { x: along(r.hx, r.box.x, r.box.w, width), y: along(r.hy, r.box.y, r.box.h, height), width, height }
   }
 
   /** Shift `box` onto nearby snap lines unless snapping is off or Alt is held. */
@@ -279,8 +319,36 @@ export function EditorCanvas({
                   {selected && (
                     <span className="pointer-events-none absolute -top-5 left-0 rounded bg-primary px-1 font-mono text-[10px] whitespace-nowrap text-primary-foreground">
                       {el.x},{el.y}
+                      {el.type === 'sprite' && ` · ${b.w}×${b.h}`}
                     </span>
                   )}
+                  {selected &&
+                    el.type === 'sprite' &&
+                    HANDLES.map(([hx, hy, cursor]) => (
+                      <span
+                        key={`${hx},${hy}`}
+                        className="absolute size-2.5 -translate-1/2 rounded-[2px] border border-primary-foreground bg-primary"
+                        style={{ left: `${(hx + 1) * 50}%`, top: `${(hy + 1) * 50}%`, cursor }}
+                        onPointerDown={(e) => {
+                          e.stopPropagation()
+                          e.currentTarget.setPointerCapture(e.pointerId)
+                          resize.current = { el, hx, hy, startX: e.clientX, startY: e.clientY, box: b }
+                        }}
+                        onPointerMove={(e) => {
+                          const r = resize.current
+                          if (!r) return
+                          e.stopPropagation()
+                          onResize(r.el, resizeTo(r, e), false)
+                        }}
+                        onPointerUp={(e) => {
+                          const r = resize.current
+                          resize.current = null
+                          if (!r) return
+                          e.stopPropagation()
+                          onResize(r.el, resizeTo(r, e), true)
+                        }}
+                      />
+                    ))}
                 </div>
               )
             })}

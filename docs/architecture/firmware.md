@@ -151,7 +151,7 @@ Stateless free function: `renderFrame(Frame, DisplayDriver, PrinterState)`
 1. Clear canvas to `Frame::bg_color`
 2. For each `FrameElement`:
    - `text` → draw static string centred on (x, y) at GFX text size `size`
-   - `sprite` → blit named bitmap with its top-left at (x, y); `size` > 1 draws each 1-bit pixel as a `size`×`size` block
+   - `sprite` → blit named bitmap with its top-left at (x, y); `size` > 1 draws each 1-bit pixel as a `size`×`size` block. With `w` and `h` set, the sprite or image is stretched to that size instead: each screen pixel takes its nearest source pixel (`sourceOf()`), 1-bit sprites as runs of `fillRect`
    - `datavalue` → resolve the data key via `PrinterState::resolve()` (`.temperature`/`.target` → `210°C`, `.temps` → that heater's temperature and target as `210/220°C`, `…progress` 0–1 → `42.0%`, unknown → `--`), draw it centred on (x, y) at text size `size`
    - `bar` → `renderBarElement()` (`Bar.cpp`): the key's 0–1 value as a filled straight bar or arc centred on (x, y), with an optional track (an outline on monochrome panels) and segments. Whole-number maths throughout (a sine table, no `atan2`), so the editor's `lib/bar.ts` draws the same pixels; drawn a row at a time as runs of `fillRect`, skipping rows outside the current band. The frame redraws when the bar's value changes by a thousandth
 

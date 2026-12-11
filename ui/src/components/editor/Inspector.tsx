@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, Copy, Gauge, Image, RectangleHorizontal, Trash2, Type } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, Copy, Gauge, Image, Link2, Link2Off, RectangleHorizontal, Trash2, Type } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -12,7 +13,7 @@ import { Field } from '@/components/common'
 import { useDataKeys } from '@/hooks/queries'
 import { parseBar, stringifyBar, type BarConfig } from '@/lib/bar'
 import { isImage } from '@/lib/image'
-import { COMMON_DATA_KEYS, isMono, sampleValue } from '@/lib/render'
+import { COMMON_DATA_KEYS, MAX_ELEMENT_SIDE, isMono, sampleValue, spriteDrawnSize } from '@/lib/render'
 import { groupByFolder } from '@/lib/sprite'
 import type { DataKey, Frame, FrameElement, Set, Sprite } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -284,7 +285,20 @@ export function ElementInspector({
   onDelete: () => void
 }) {
   const meta = TYPE_META[element.type] ?? TYPE_META.text
-  const imageElement = element.type === 'sprite' && spriteList.some((s) => s.id === element.value && isImage(s))
+  const sprite = element.type === 'sprite' ? spriteList.find((s) => s.id === element.value) : undefined
+  const imageElement = !!sprite && isImage(sprite)
+  const drawn = spriteDrawnSize(element, sprite)
+  const stretched = element.type === 'sprite' && !!element.width && !!element.height
+  const [keepShape, setKeepShape] = useState(true)
+  // With the link on, the other side follows to keep the sprite's own shape
+  const setSide = (side: 'width' | 'height', value: number) => {
+    if (!sprite) return
+    const clamp = (v: number) => Math.min(MAX_ELEMENT_SIDE, Math.max(1, Math.round(v) || 1))
+    const v = clamp(value)
+    const ratio = sprite.width / sprite.height
+    if (side === 'width') onChange({ width: v, height: keepShape ? clamp(v / ratio) : drawn.h })
+    else onChange({ height: v, width: keepShape ? clamp(v * ratio) : drawn.w })
+  }
   return (
     <div className="grid gap-4">
       <div className="flex items-center justify-between">
@@ -343,23 +357,54 @@ export function ElementInspector({
       {element.type !== 'bar' && (
         <Field
           label="Size"
-          hint={element.type === 'sprite' ? 'Each pixel drawn as a size×size block.' : `Font scale: ${6 * (element.size || 1)}×${8 * (element.size || 1)}px per character.`}
+          hint={
+            element.type === 'sprite'
+              ? 'A whole multiple of its own size, or any width and height below.'
+              : `Font scale: ${6 * (element.size || 1)}×${8 * (element.size || 1)}px per character.`
+          }
         >
           <ToggleGroup
             type="single"
             variant="outline"
             size="sm"
-            value={String(element.size || 1)}
-            onValueChange={(v) => v && onChange({ size: +v })}
+            value={stretched ? '' : String(element.size || 1)}
+            onValueChange={(v) => v && onChange({ size: +v, width: 0, height: 0 })}
             className="w-full"
           >
-            {[1, 2, 3, 4].map((n) => (
-              <ToggleGroupItem key={n} value={String(n)} className="flex-1 font-mono text-xs">
+            {(element.type === 'sprite' ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6, 7, 8]).map((n) => (
+              <ToggleGroupItem key={n} value={String(n)} className="flex-1 px-0 font-mono text-xs">
                 {n}×
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
         </Field>
+      )}
+      {element.type === 'sprite' && sprite && (
+        <>
+          <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+            <Field label="Width">
+              <NumberInput value={drawn.w} onChange={(w) => setSide('width', w)} />
+            </Field>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => setKeepShape((k) => !k)}
+              aria-pressed={keepShape}
+              aria-label="Keep its shape"
+              title={keepShape ? 'Keeping its shape' : 'Width and height set separately'}
+            >
+              {keepShape ? <Link2 /> : <Link2Off />}
+            </Button>
+            <Field label="Height">
+              <NumberInput value={drawn.h} onChange={(h) => setSide('height', h)} />
+            </Field>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Or drag a handle on the canvas; hold Shift to stretch it out of shape. Its own size is {sprite.width}×{sprite.height}
+            {stretched ? '; far from that, it gets rough.' : '.'}
+          </p>
+        </>
       )}
 
       <div className="grid grid-cols-2 gap-3">

@@ -284,6 +284,8 @@ The value is rounded to thousandths and the fill to whole pixels, or whole degre
 
 A sprite is 1-bit (`format` left out or `""`), drawn in its element's colour, or an **image** (`format` `"rgb565"`): a coloured picture with on/off transparency, at most 480 pixels a side. A sprite's format is set when it is created and never changes. In a node's config an image has no `data`: `{ "width": 96, "height": 96, "format": "rgb565", "bytes": 19584, "version": 2320726201 }`. The node fetches `bytes` bytes from `/api/sprites/{id}/raw` the first time a face draws it and keeps them until it needs the room; `version` follows the pixels, so a changed picture is fetched again. On a monochrome panel an image is dithered to black and white. An image ignores its element's `color` and `color_key`.
 
+A `sprite` element can have `w` and `h`: the size in pixels its sprite or image is drawn at, in place of its own size times `size`. Each screen pixel shows the nearest source pixel, so a whole multiple repeats pixels evenly and anything else is rougher the further it is from the sprite's own size. Left out when not set; firmware before 0.12.0 ignores them and draws at the sprite's own size.
+
 Any element can also have `color_key`: a data key whose value is a `#RRGGBB` colour (e.g. `spool.color`). On a colour panel the element is drawn in that colour, and redrawn when it changes; `color` is used while the key has no colour, on monochrome panels, and by firmware without colour keys. The key is sent to the node like a bound data key. Left out of the config when unset.
 
 ### Data Binding Keys

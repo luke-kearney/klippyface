@@ -111,6 +111,8 @@ export function SetEditorPage() {
       x: el.x + 4,
       y: el.y + 4,
       size: el.size,
+      width: el.width,
+      height: el.height,
       barConfig: el.barConfig,
     })
 
@@ -318,6 +320,7 @@ export function SetEditorPage() {
             snap={snap === 'on'}
             onSelect={setSelectedId}
             onMove={(el, x, y, done) => frame && doc.updateElement(frame.id, el.id, { x, y }, done)}
+            onResize={(el, box, done) => frame && doc.updateElement(frame.id, el.id, box, done)}
             onDropSprite={(id, x, y) => addSprite(id, x, y)}
           />
         </main>

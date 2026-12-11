@@ -153,6 +153,9 @@ export interface FrameElement {
   y: number
   /** Font scale for text/data values, pixel scale for sprites (1–8). */
   size: number
+  /** Sprites and images: drawn at this size when both are set; 0 or absent = own size × `size`. */
+  width?: number
+  height?: number
   /** A bar's shape as JSON (see `BarConfig` in lib/bar.ts); '{}' for other elements. */
   barConfig?: string
 }

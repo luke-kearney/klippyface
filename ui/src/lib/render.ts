@@ -175,6 +175,19 @@ function drawText(c: Canvas, bytes: Uint8Array, x0: number, y0: number, rgb: RGB
 
 const sizeOf = (el: Pick<FrameElement, 'size'>) => Math.min(8, Math.max(1, el.size || 1))
 
+/** The largest a sprite can be stretched to a side (FrameElement.MaxSide on the server). */
+export const MAX_ELEMENT_SIDE = 800
+
+/** Size a sprite or image element is drawn at: the one it was given, or its own times `size` (Renderer.cpp drawnSize). */
+export function spriteDrawnSize(el: Pick<FrameElement, 'size' | 'width' | 'height'>, s: { width: number; height: number } | undefined) {
+  if (el.width && el.height && el.width > 0 && el.height > 0) return { w: el.width, h: el.height }
+  const k = sizeOf(el)
+  return { w: (s?.width ?? 16) * k, h: (s?.height ?? 16) * k }
+}
+
+/** The source row or column a destination one shows when stretched (Renderer.cpp sourceOf). */
+const sourceOf = (d: number, source: number, drawn: number) => Math.floor(((2 * d + 1) * source) / (2 * drawn))
+
 /** Bounding box of an element on the panel (text and bars are centred on x,y; sprites top-left). */
 export function elementBox(el: FrameElement, sprites: Map<string, Bitmap>): Box {
   const k = sizeOf(el)
@@ -183,8 +196,8 @@ export function elementBox(el: FrameElement, sprites: Map<string, Bitmap>): Box 
     return { x: g.left, y: g.top, w: g.width, h: g.height }
   }
   if (el.type === 'sprite') {
-    const s = sprites.get(el.value)
-    return { x: el.x, y: el.y, w: (s?.width ?? 16) * k, h: (s?.height ?? 16) * k }
+    const { w, h } = spriteDrawnSize(el, sprites.get(el.value))
+    return { x: el.x, y: el.y, w, h }
   }
   const textW = elementText(el).length * CHAR_W * k
   const textH = CHAR_H * k
@@ -220,21 +233,23 @@ export function renderFrame(
     } else if (el.type === 'sprite') {
       const s = sprites.get(el.value)
       if (!s) continue
-      if (s.rgb) {
-        // An image keeps its own colours; a monochrome panel gets it dithered (Renderer.cpp)
-        for (let y = 0; y < s.height; y++) {
-          for (let x = 0; x < s.width; x++) {
-            const i = y * s.width + x
-            if (!s.pixels[i]) continue
-            const [r, g, b] = [s.rgb[i * 3], s.rgb[i * 3 + 1], s.rgb[i * 3 + 2]]
-            if (!mono) fillBlock(c, el.x + x * k, el.y + y * k, k, [r, g, b])
-            else if (litOnMono(r, g, b, x, y)) fillBlock(c, el.x + x * k, el.y + y * k, k, MONO_ON)
+      // Each drawn pixel shows its nearest source pixel, at the sprite's own size or stretched
+      const { w, h } = spriteDrawnSize(el, s)
+      for (let dy = 0; dy < h; dy++) {
+        const sy = sourceOf(dy, s.height, h)
+        for (let dx = 0; dx < w; dx++) {
+          const i = sy * s.width + sourceOf(dx, s.width, w)
+          if (!s.pixels[i]) continue
+          if (!s.rgb) {
+            setPixel(c, el.x + dx, el.y + dy, rgb)
+            continue
           }
+          // An image keeps its own colours; a monochrome panel gets it dithered by where it lands
+          const [r, g, b] = [s.rgb[i * 3], s.rgb[i * 3 + 1], s.rgb[i * 3 + 2]]
+          if (!mono) setPixel(c, el.x + dx, el.y + dy, [r, g, b])
+          else if (litOnMono(r, g, b, dx, dy)) setPixel(c, el.x + dx, el.y + dy, MONO_ON)
         }
-        continue
       }
-      for (let y = 0; y < s.height; y++)
-        for (let x = 0; x < s.width; x++) if (s.pixels[y * s.width + x]) fillBlock(c, el.x + x * k, el.y + y * k, k, rgb)
     } else {
       const bytes = elementText(el)
       // Renderer.cpp: cx = x - len*6*size/2, cy = y - 8*size/2 (int16 truncation)
