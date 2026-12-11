@@ -70,7 +70,8 @@ public:
         }
     }
 
-    // Display string for a binding key: "210°C", "42.0%", "--" when unknown
+    // Display string for a binding key: "210°C", "42.0%", "--" when unknown.
+    // "<heater>.temps" joins that heater's temperature and target: "210/220°C"
     String resolve(const String& key) const;
 
     // A text value as sent ("printing"; booleans read "Yes"/"No"); empty when unknown or numeric
