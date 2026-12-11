@@ -9,6 +9,7 @@
 #include "comms/ServerClient.h"
 #include "comms/ServerDiscovery.h"
 #include "engine/ConfigDeserializer.h"
+#include "engine/ConfigHealth.h"
 #include "wifi/CaptivePortal.h"
 #include "wifi/ImprovSerial.h"
 #include "KlippyfaceVersion.h"
@@ -311,9 +312,13 @@ void displayTask(void *pvParameters) {
                     Serial.println("[DISPLAY] Applying server config");
                     displayManager.applyConfig(nodeCfg);
                     serverClient.setConfigVersion(nodeCfg.config_version);
+                    ConfigHealth::ok();
                     serverClient.reannounce();
                 } else {
                     Serial.println("[DISPLAY] Failed to deserialize server config");
+                    // A reason is already recorded for a JSON error; this covers JSON that isn't a config
+                    char reason[ConfigHealth::REASON_LEN];
+                    if (!ConfigHealth::error(reason, sizeof(reason))) ConfigHealth::fail("parse: not a config");
                 }
             }
         }

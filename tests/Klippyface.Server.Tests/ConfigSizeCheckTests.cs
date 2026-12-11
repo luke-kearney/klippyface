@@ -1,0 +1,52 @@
+using Klippyface.Server.Services;
+
+namespace Klippyface.Server.Tests;
+
+/// <summary>Whether a config of some size suits a board: boards without PSRAM can't take much.</summary>
+public class ConfigSizeCheckTests
+{
+    private static readonly NodeMemory NoPsram = new(150_000, 300_000, null, null);
+    private static readonly NodeMemory TwoMegabytes = new(200_000, 340_000, 1_700_000, 2_087_967);
+
+    [Fact]
+    public void A_small_config_suits_every_board()
+    {
+        Assert.Null(ConfigSizeCheck.Check(30_000, "esp32dev", NoPsram));
+        Assert.Null(ConfigSizeCheck.Check(30_000, "esp32s3-ws-touch-lcd128", TwoMegabytes));
+    }
+
+    [Fact]
+    public void A_board_without_psram_cant_load_more_than_64_kb()
+    {
+        var warning = ConfigSizeCheck.Check(134_000, "esp32dev", NoPsram);
+
+        Assert.Equal("error", warning!.Level);
+        Assert.Contains("130 KB", warning.Message);
+    }
+
+    [Fact]
+    public void A_board_without_psram_is_warned_as_it_nears_that()
+    {
+        Assert.Equal("warning", ConfigSizeCheck.Check(50_000, "esp32c3", NoPsram)!.Level);
+    }
+
+    [Fact]
+    public void A_board_with_psram_takes_long_animations()
+    {
+        Assert.Null(ConfigSizeCheck.Check(134_000, "esp32s3-ws-touch-lcd128", TwoMegabytes));
+        Assert.Equal("warning", ConfigSizeCheck.Check(900_000, "esp32s3-ws-touch-lcd128", TwoMegabytes)!.Level);
+    }
+
+    [Theory]
+    [InlineData("esp32s3-ws-lcd169", true)]
+    [InlineData("esp32dev", false)]
+    [InlineData("esp32c3", false)]
+    [InlineData("", false)]
+    public void An_offline_node_is_judged_by_its_board(string board, bool psram)
+    {
+        Assert.Equal(psram, ConfigSizeCheck.HasPsram(board, memory: null));
+        // Once it reports, what it says wins
+        Assert.True(ConfigSizeCheck.HasPsram("esp32dev", TwoMegabytes));
+        Assert.False(ConfigSizeCheck.HasPsram("esp32s3-ws-lcd169", NoPsram));
+    }
+}

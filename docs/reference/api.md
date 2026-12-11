@@ -233,7 +233,7 @@ with a `type` field:
 | Type | Payload | Timing |
 |------|---------|--------|
 | `hello` | `{ node_id, friendly_name, config_version, fw_version, board }` | On connect/reconnect. `board` is the firmware build env (e.g. `esp32dev`, `esp32s3-ws-lcd169`); the server stores it and `fw_version` on the node |
-| `heartbeat` | `{ heap_free, heap_total, psram_free?, psram_total?, uptime_s, rssi, display_count, chip_temp_c? }` | Every 30s. The memory figures are bytes: the heap is the chip's own RAM, PSRAM the extra RAM some boards have (left out on boards without it). They show on the node's page as `memory` in `GET /api/nodes/{id}` while it is online. `chip_temp_c` is the chip's internal sensor in °C, one decimal; `null` on the classic ESP32, whose sensor is missing on most chips; left out while a supported chip has no reading |
+| `heartbeat` | `{ heap_free, heap_total, psram_free?, psram_total?, config_error?, uptime_s, rssi, display_count, chip_temp_c? }` | Every 30s, and at once when `config_error` changes. `config_error` is only there while the node's last config couldn't be loaded (`"fetch: HTTP 500"`, `"too large: 134000 bytes"`, `"parse: InvalidInput"`); the node is then still on its previous config, and `GET /api/nodes` shows it as `config_error`. The memory figures are bytes: the heap is the chip's own RAM, PSRAM the extra RAM some boards have (left out on boards without it). They show on the node's page as `memory` in `GET /api/nodes/{id}` while it is online. `chip_temp_c` is the chip's internal sensor in °C, one decimal; `null` on the classic ESP32, whose sensor is missing on most chips; left out while a supported chip has no reading |
 
 ### Server → Node
 

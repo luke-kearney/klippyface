@@ -2,6 +2,8 @@
 
 #include <esp_heap_caps.h>
 
+#include "engine/ConfigHealth.h"
+
 static const char* TAG = "CONFIG";
 
 // The parsed config lives only while it is being read into NodeConfig, and a
@@ -34,6 +36,9 @@ bool ConfigDeserializer::deserialize(char* json, NodeConfig& outConfig) {
 
     if (error) {
         Serial.printf("[%s] JSON parse error: %s\n", TAG, error.c_str());
+        char reason[ConfigHealth::REASON_LEN];
+        snprintf(reason, sizeof(reason), "parse: %s", error.c_str());
+        ConfigHealth::fail(reason);
         return false;
     }
 

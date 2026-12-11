@@ -83,11 +83,12 @@ public class NodeStatusService : IDisposable
 
     /// <param name="chip">The chip temperature the heartbeat carried; <see cref="ChipReading.Unknown"/> if none.</param>
     /// <param name="memory">The free memory it carried; null if none.</param>
-    public bool Heartbeat(string nodeId, ChipReading? chip = null, NodeMemory? memory = null)
+    /// <param name="configError">Why its last config couldn't be loaded; null when it loaded.</param>
+    public bool Heartbeat(string nodeId, ChipReading? chip = null, NodeMemory? memory = null, string? configError = null)
     {
         if (_connections.TryGetValue(nodeId, out var conn))
         {
-            conn = conn with { LastHeartbeat = DateTime.UtcNow, Chip = chip ?? ChipReading.Unknown, Memory = memory };
+            conn = conn with { LastHeartbeat = DateTime.UtcNow, Chip = chip ?? ChipReading.Unknown, Memory = memory, ConfigError = configError };
             _connections[nodeId] = conn;
             return true;
         }
@@ -104,6 +105,13 @@ public class NodeStatusService : IDisposable
     /// The chip temperature from the node's last heartbeat; <see cref="ChipReading.Unknown"/>
     /// while it's offline or before its first heartbeat.
     /// </summary>
+    /// <summary>
+    /// Why the node couldn't load its last config ("parse: InvalidInput", "too large: 134000 bytes"),
+    /// from its last heartbeat; null when it loaded, or while the node is offline.
+    /// </summary>
+    public string? GetConfigError(string nodeId) =>
+        IsOnline(nodeId) && _connections.TryGetValue(nodeId, out var conn) ? conn.ConfigError : null;
+
     /// <summary>The free memory from the node's last heartbeat; null while it's offline or its firmware doesn't say.</summary>
     public NodeMemory? GetMemory(string nodeId) =>
         IsOnline(nodeId) && _connections.TryGetValue(nodeId, out var conn) ? conn.Memory : null;
@@ -257,6 +265,7 @@ public class NodeStatusService : IDisposable
     {
         public ChipReading Chip { get; init; } = ChipReading.Unknown;
         public NodeMemory? Memory { get; init; }
+        public string? ConfigError { get; init; }
     }
 }
 

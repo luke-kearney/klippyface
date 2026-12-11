@@ -57,6 +57,21 @@ public class Node
     public Services.NodeMemory? Memory { get; set; }
 
     /// <summary>
+    /// Why the node couldn't load its last config, as it reported it; null when it
+    /// loaded. The node is still showing its previous config. Live only.
+    /// </summary>
+    public string? ConfigError { get; set; }
+
+    /// <summary>Size in bytes of the config this node is sent. Only worked out for a single node's page.</summary>
+    public int? ConfigBytes { get; set; }
+
+    /// <summary>
+    /// What is wrong with that size for this node's board, if anything; see
+    /// <see cref="Services.ConfigSizeCheck"/>. Only worked out for a single node's page.
+    /// </summary>
+    public Services.ConfigSizeWarning? ConfigWarning { get; set; }
+
+    /// <summary>
     /// The node's firmware is an older release than this server. Worked out by the
     /// node API, not stored; a dev build counts as the release it was built from.
     /// </summary>
