@@ -21,7 +21,7 @@ public class MoonrakerServiceTests : IAsyncLifetime
     public async ValueTask InitializeAsync()
     {
         _fake = await FakeMoonrakerHost.StartAsync("quad");
-        _settings.Current = new MoonrakerSettings { Host = _fake.WebSocketUrl.Host, Port = _fake.WebSocketUrl.Port };
+        _settings.Current = new Printer { Host = _fake.WebSocketUrl.Host, Port = _fake.WebSocketUrl.Port };
         _service = new MoonrakerService(_settings, _store, _listener,
             new MoonrakerServiceOptions
             {
@@ -282,7 +282,7 @@ public class MoonrakerServiceTests : IAsyncLifetime
     public async Task Waits_for_settings_then_connects()
     {
         var target = _settings.Current;
-        _settings.Current = new MoonrakerSettings();
+        _settings.Current = new Printer();
         await StartAsync();
         await _listener.WaitForStatusAsync(MoonrakerState.NotConfigured);
 
@@ -295,7 +295,7 @@ public class MoonrakerServiceTests : IAsyncLifetime
     [Fact]
     public async Task Unreachable_moonraker_is_reported_and_retried()
     {
-        _settings.Current = new MoonrakerSettings { Host = "127.0.0.1", Port = 1 };
+        _settings.Current = new Printer { Host = "127.0.0.1", Port = 1 };
         await StartAsync();
 
         var status = await _listener.WaitForStatusAsync(MoonrakerState.Disconnected);
@@ -305,9 +305,9 @@ public class MoonrakerServiceTests : IAsyncLifetime
 
     private sealed class TestSettings : IMoonrakerSettingsProvider
     {
-        public MoonrakerSettings Current { get; set; } = new();
+        public Printer Current { get; set; } = new();
 
-        public Task<MoonrakerSettings> GetAsync(CancellationToken ct) => Task.FromResult(Current);
+        public Task<Printer> GetAsync(CancellationToken ct) => Task.FromResult(Current);
     }
 
     /// <summary>Everything the service reports, to wait on in order.</summary>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { Check, Cpu, Plus, X } from 'lucide-react'
+import { Check, Cpu, Plus, Printer as PrinterIcon, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import {
@@ -27,7 +27,7 @@ import {
   OnlineBadge,
   relativeTime,
 } from '@/components/common'
-import { keys, useApiMutation, useBoardPresets, useNodes } from '@/hooks/queries'
+import { keys, useApiMutation, useBoardPresets, useNodes, usePrinters } from '@/hooks/queries'
 import { api } from '@/lib/api'
 import { defaultPresetFor } from '@/lib/boards'
 import type { Node } from '@/lib/types'
@@ -36,6 +36,12 @@ const MAC_RE = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/
 
 export function NodesPage() {
   const { data: nodes, isLoading, error } = useNodes()
+  const { data: printers } = usePrinters()
+  // Which printer each node shows is only worth a line once there's a choice
+  const printerName = (n: Node) =>
+    (printers?.length ?? 0) > 1
+      ? (printers?.find((p) => p.id === n.printerId) ?? printers?.find((p) => p.isDefault))?.name
+      : undefined
   const pending = nodes?.filter((n) => n.status === 'pending') ?? []
   const accepted = nodes?.filter((n) => n.status !== 'pending')
 
@@ -72,6 +78,12 @@ export function NodesPage() {
                 </div>
               )}
               {n.description && <p className="line-clamp-2 text-sm text-muted-foreground">{n.description}</p>}
+              {printerName(n) && (
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <PrinterIcon className="size-3.5" />
+                  <span className="truncate">{printerName(n)}</span>
+                </div>
+              )}
               <div className="flex items-center gap-4 text-xs text-muted-foreground">
                 <span>Seen {relativeTime(n.lastSeen)}</span>
                 <ChipTemp node={n} />
@@ -152,20 +164,29 @@ function PendingNodeRow({ node }: { node: Node }) {
 }
 
 const NO_DISPLAY = 'none'
+const DEFAULT_PRINTER = 'default'
 
 function AcceptNodeDialog({ node }: { node: Node }) {
   const navigate = useNavigate()
   const { data: presets = [] } = useBoardPresets()
+  const { data: printers = [] } = usePrinters()
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [presetId, setPresetId] = useState(NO_DISPLAY)
+  const [printerId, setPrinterId] = useState(DEFAULT_PRINTER)
+  const defaultPrinter = printers.find((p) => p.isDefault)
   // This board's presets first
   const sorted = [...presets].sort((a, b) => Number(b.board === node.board) - Number(a.board === node.board))
 
   const accept = useApiMutation(
-    () => api.acceptNode(node.id, { friendlyName: name.trim(), presetId: presetId === NO_DISPLAY ? '' : presetId }),
+    () =>
+      api.acceptNode(node.id, {
+        friendlyName: name.trim(),
+        presetId: presetId === NO_DISPLAY ? '' : presetId,
+        printerId: printerId === DEFAULT_PRINTER ? '' : printerId,
+      }),
     {
-      invalidate: [keys.nodes],
+      invalidate: [keys.nodes, keys.printers],
       success: 'Node accepted',
       onSuccess: () => {
         setOpen(false)
@@ -181,6 +202,7 @@ function AcceptNodeDialog({ node }: { node: Node }) {
         if (o) {
           setName(node.friendlyName)
           setPresetId(defaultPresetFor(presets, node.board)?.id ?? NO_DISPLAY)
+          setPrinterId(DEFAULT_PRINTER)
         }
         setOpen(o)
       }}
@@ -230,6 +252,25 @@ function AcceptNodeDialog({ node }: { node: Node }) {
               </SelectContent>
             </Select>
           </Field>
+          {printers.length > 1 && (
+            <Field label="Printer" hint="Whose state this node's screens show. You can change it later.">
+              <Select value={printerId} onValueChange={setPrinterId}>
+                <SelectTrigger className="w-full" aria-label="Printer">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={DEFAULT_PRINTER}>
+                    Default{defaultPrinter ? ` (${defaultPrinter.name})` : ''}
+                  </SelectItem>
+                  {printers.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
           <DialogFooter>
             <Button type="submit" disabled={accept.isPending}>
               Accept

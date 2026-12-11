@@ -17,7 +17,7 @@ public class KlippyfaceDbContext : DbContext
     public DbSet<Sprite> Sprites => Set<Sprite>();
     public DbSet<Preset> Presets => Set<Preset>();
     public DbSet<NodePreset> NodePresets => Set<NodePreset>();
-    public DbSet<MoonrakerSettings> MoonrakerSettings => Set<MoonrakerSettings>();
+    public DbSet<Printer> Printers => Set<Printer>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,6 +28,11 @@ public class KlippyfaceDbContext : DbContext
             entity.Ignore(e => e.ChipTemperature);
             entity.Ignore(e => e.ChipTemperatureSupported);
             entity.Ignore(e => e.FirmwareUpdateAvailable);
+
+            entity.HasOne(e => e.Printer)
+                  .WithMany()
+                  .HasForeignKey(e => e.PrinterId)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<NodeDisplay>(entity =>
@@ -82,7 +87,7 @@ public class KlippyfaceDbContext : DbContext
                   .OnDelete(DeleteBehavior.Cascade);
         });
 
-        modelBuilder.Entity<MoonrakerSettings>(entity =>
+        modelBuilder.Entity<Printer>(entity =>
         {
             entity.Ignore(e => e.IsConfigured);
             entity.Ignore(e => e.WebSocketUri);

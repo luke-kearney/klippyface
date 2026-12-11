@@ -73,15 +73,15 @@ Edits are applied locally first and saved in the background (`useSetDocument`, 3
 
 | Hash | View |
 |------|------|
-| `#/nodes` | Node list |
-| `#/nodes/{id}` | Node details, displays, assignments (with live preview) |
+| `#/nodes` | Node list (with each node's printer once there are several); accepting a pending node can pick its printer |
+| `#/nodes/{id}` | Node details (including the printer it follows, shown once there are several), displays, assignments (with live preview) |
 | `#/groups` | Groups with animated thumbnails |
 | `#/groups/{id}` | Sets in a group |
 | `#/groups/{gid}/sets/{sid}` | Set editor |
 | `#/sprites` | Sprite library: folder sections (drag cards between them), search |
 | `#/sprites/{id}` | Pixel editor; folder, description and ID rename; mirror lines and a reference sprite overlay in the side panel |
 | `#/presets` | Presets |
-| `#/printer` | Moonraker connection: host/port/TLS/API key, status, subscribed objects, live values |
+| `#/printers` | One section per printer (default first): name, Moonraker host/port/TLS/API key, status, subscribed objects, live values (opened on demand); add and delete printers. `#/printer` redirects here |
 
 ## Dev Workflow
 

@@ -23,7 +23,7 @@ import {
 } from '@/components/common'
 import { DisplayDialog, busSummary, parseBus } from '@/components/DisplayDialog'
 import { SetPlayer } from '@/components/DisplayPreview'
-import { keys, useApiMutation, useGroups, useNode, useSpriteBitmaps } from '@/hooks/queries'
+import { keys, useApiMutation, useGroups, useNode, usePrinters, useSpriteBitmaps } from '@/hooks/queries'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import type { Assignment, Node, NodeDisplay } from '@/lib/types'
@@ -167,7 +167,13 @@ function BrightnessSlider({
   )
 }
 
+/** Select value for "follow the default printer" (Radix selects can't use ''). */
+const DEFAULT_PRINTER = 'default'
+
 function NodeDetailsCard({ node }: { node: Node }) {
+  const { data: printers } = usePrinters()
+  const savedPrinter = node.printerId ?? DEFAULT_PRINTER
+  const [printer, setPrinter] = useState(savedPrinter)
   const [name, setName] = useState(node.friendlyName)
   const [description, setDescription] = useState(node.description)
   const [sleepAfter, setSleepAfter] = useState(node.sleepAfterSeconds)
@@ -179,8 +185,10 @@ function NodeDetailsCard({ node }: { node: Node }) {
     setSleepAfter(node.sleepAfterSeconds)
     setSleepMode(node.sleepMode)
     setSleepBrightness(node.sleepBrightness)
-  }, [node.friendlyName, node.description, node.sleepAfterSeconds, node.sleepMode, node.sleepBrightness])
+    setPrinter(savedPrinter)
+  }, [node.friendlyName, node.description, node.sleepAfterSeconds, node.sleepMode, node.sleepBrightness, savedPrinter])
   const dirty =
+    printer !== savedPrinter ||
     name !== node.friendlyName ||
     description !== node.description ||
     sleepAfter !== node.sleepAfterSeconds ||
@@ -199,8 +207,9 @@ function NodeDetailsCard({ node }: { node: Node }) {
         sleepAfterSeconds: sleepAfter,
         sleepMode,
         sleepBrightness,
+        printerId: printer === DEFAULT_PRINTER ? '' : printer,
       }), {
-    invalidate: [keys.nodes],
+    invalidate: [keys.nodes, keys.printers],
     success: 'Saved',
   })
   // Saved on release, on its own: the name and description being edited are left alone
@@ -210,6 +219,9 @@ function NodeDetailsCard({ node }: { node: Node }) {
     { invalidate: [keys.nodes] },
   )
   const displayCount = node.displays?.length ?? 0
+  const defaultPrinter = printers?.find((p) => p.isDefault)
+  // With one printer there's nothing to pick, unless the node still names one
+  const showPrinter = (printers?.length ?? 0) > 1 || node.printerId != null
 
   return (
     <Card className="h-fit">
@@ -230,6 +242,28 @@ function NodeDetailsCard({ node }: { node: Node }) {
           <Field label="Description">
             <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} />
           </Field>
+          {showPrinter && (
+            <Field label="Printer" hint="Whose state this node's screens show. The default is the oldest printer on the Printers page.">
+              <Select value={printer} onValueChange={setPrinter}>
+                <SelectTrigger className="w-full" aria-label="Printer">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={DEFAULT_PRINTER}>
+                    Default{defaultPrinter ? ` (${defaultPrinter.name})` : ''}
+                  </SelectItem>
+                  {printers?.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {p.name}
+                    </SelectItem>
+                  ))}
+                  {node.printerId != null && !printers?.some((p) => p.id === node.printerId) && (
+                    <SelectItem value={node.printerId}>Unknown printer</SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
           <Field label="Screen sleep" hint="The screens sleep after this long without a state change while the printer is idle or finished. They stay on while printing, paused, heating, busy or in error. A touch (on touch boards) or a short press of BOOT wakes them.">
             <Select value={String(sleepAfter)} onValueChange={(v) => setSleepAfter(Number(v))}>
               <SelectTrigger className="w-full">

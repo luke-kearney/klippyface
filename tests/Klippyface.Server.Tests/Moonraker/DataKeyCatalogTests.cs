@@ -30,6 +30,28 @@ public class DataKeyCatalogTests
     }
 
     [Fact]
+    public void Several_printers_offer_every_printers_keys_once()
+    {
+        var single = DataKeyCatalog.Build(["extruder", "heater_bed"], NoValues, spoolman: false);
+        var quad = DataKeyCatalog.Build(["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"], NoValues, spoolman: false);
+
+        var keys = DataKeyCatalog.Merge([single, quad]);
+
+        Assert.Equal(keys.Count, keys.Select(k => k.Key).Distinct().Count());
+        Assert.Contains(keys, k => k.Key == "extruder3.temperature");
+        Assert.Contains(keys, k => k.Key == PrinterStateStore.NozzleTemperatureKey && k.Label == "Nozzle temp (active tool)");
+    }
+
+    [Fact]
+    public void With_no_printers_the_common_keys_are_offered()
+    {
+        var keys = DataKeyCatalog.Merge([]).Select(k => k.Key).ToList();
+
+        Assert.Contains("print_stats.progress", keys);
+        Assert.Contains("heater_bed.temperature", keys);
+    }
+
+    [Fact]
     public void Without_moonraker_the_common_keys_are_still_offered()
     {
         var keys = DataKeyCatalog.Build([], NoValues, spoolman: false).Select(k => k.Key).ToList();

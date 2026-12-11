@@ -574,6 +574,16 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 
 ---
 
+## 2026-12-09: Several printers, one per node
+
+**Context:** The server held one Moonraker connection, so a second printer meant a second Klippyface server (#66). Amends "The server relays Moonraker to nodes" (2026-10-06).
+
+**Decision:** The single `MoonrakerSettings` row becomes a `Printers` table, and `PrinterManager` runs a `MoonrakerService` with its own `PrinterStateStore` per printer. Each node follows one printer (`Node.PrinterId`), picked on its page or when accepting it. All of a node's displays follow it, since the firmware keeps one printer state, one sleep timer and one `moonraker.connected` flag per node. A node with no printer, or whose printer was deleted, follows the default: the oldest printer. That way an upgraded install (whose saved connection becomes "Printer") and a single-printer setup need no extra step. Moving a node sends it the new printer's `moonraker_status` and a full `state`, which the firmware already treats as a fresh start, so there's no firmware change and no config push. `RESPOND MSG="display:…"` without `node=` goes to the nodes of the printer that printed it; `node=` reaches the named node whatever its printer. The editor's data keys are every printer's keys, since faces are shared.
+
+**Consequences:** One display per printer on a node with two screens isn't possible; it would need per-display state in the firmware. Deleting the default printer makes the next-oldest the default, which moves every node without a pick. Macros that relied on `display:` without `node=` reaching nodes watching other printers must name the node now.
+
+---
+
 ## 2026-12-09: The flasher installs the firmware in parts, so an update keeps settings
 
 **Context:** The flasher wrote each board's merged `-full.bin` at `0x0`. That image is flat, so it also covered the settings (NVS, `0x9000`–`0xe000`) with blank bytes: every flasher update reset WiFi, the display's name and the server address, even with "erase" declined (#55). Publishing the bootloader, partition table and `boot_app0` as extra release assets was considered, at fifteen more files per release.

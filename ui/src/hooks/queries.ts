@@ -9,13 +9,13 @@ export const keys = {
   nodes: ['nodes'] as const,
   node: (id: string) => ['nodes', id] as const,
   boardPresets: ['boards', 'presets'] as const,
-  dataKeys: ['moonraker', 'data-keys'] as const,
+  dataKeys: ['printers', 'data-keys'] as const,
   groups: ['groups'] as const,
   group: (id: string) => ['groups', id] as const,
   sprites: ['sprites'] as const,
   presets: ['presets'] as const,
-  moonraker: ['moonraker'] as const,
-  printerState: ['moonraker', 'state'] as const,
+  printers: ['printers'] as const,
+  printerState: (id: string) => ['printers', id, 'state'] as const,
 }
 
 export const useNodes = () =>
@@ -32,7 +32,7 @@ export const useServerVersion = () =>
 export const useBoardPresets = () =>
   useQuery({ queryKey: keys.boardPresets, queryFn: api.getBoardPresets, staleTime: Infinity })
 
-/** Follows the printer (extruders found, Spoolman), so it's refreshed now and then. */
+/** Follows the printers (extruders found, Spoolman), so it's refreshed now and then. */
 export const useDataKeys = () => useQuery({ queryKey: keys.dataKeys, queryFn: api.getDataKeys, staleTime: 60_000 })
 
 export const useGroups = () => useQuery({ queryKey: keys.groups, queryFn: api.getGroups })
@@ -43,11 +43,11 @@ export const useSprites = () => useQuery({ queryKey: keys.sprites, queryFn: api.
 
 export const usePresets = () => useQuery({ queryKey: keys.presets, queryFn: api.getPresets })
 
-export const useMoonraker = () =>
-  useQuery({ queryKey: keys.moonraker, queryFn: api.getMoonraker, refetchInterval: 5_000 })
+/** Every printer, oldest (the default) first, with its connection status. */
+export const usePrinters = () => useQuery({ queryKey: keys.printers, queryFn: api.getPrinters, refetchInterval: 5_000 })
 
-export const usePrinterState = (enabled: boolean) =>
-  useQuery({ queryKey: keys.printerState, queryFn: api.getPrinterState, refetchInterval: 2_000, enabled })
+export const usePrinterState = (id: string, enabled: boolean) =>
+  useQuery({ queryKey: keys.printerState(id), queryFn: () => api.getPrinterState(id), refetchInterval: 2_000, enabled })
 
 /** All sprites decoded to bitmaps, keyed by sprite id. */
 export function useSpriteBitmaps(): Map<string, Bitmap> {
