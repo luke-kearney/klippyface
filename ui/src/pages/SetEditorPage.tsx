@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
+import { toast } from 'sonner'
 import { ChevronRight, Cloud, CloudAlert, CloudCheck, CloudUpload, Grid3x3, Layers2, Magnet, Pause, Play, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -16,6 +17,7 @@ import { Toolbox } from '@/components/editor/Toolbox'
 import { useSpriteBitmaps, useSprites } from '@/hooks/queries'
 import { useSetDocument, type SetDocument } from '@/hooks/useSetDocument'
 import { useStoredState } from '@/hooks/useStoredState'
+import { copiedLayer, copyLayer, type CopiedLayer } from '@/lib/layerClipboard'
 import type { FrameElement } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
@@ -116,6 +118,32 @@ export function SetEditorPage() {
       barConfig: el.barConfig,
     })
 
+  // A copied layer waits in the browser, so it can be pasted into another frame, set or group
+  const [clip, setClip] = useState<CopiedLayer | null>(copiedLayer)
+  useEffect(() => {
+    // Copied in another tab, or before this one came back into view
+    const refresh = () => setClip(copiedLayer())
+    window.addEventListener('storage', refresh)
+    window.addEventListener('focus', refresh)
+    return () => {
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [])
+
+  const copySelected = (el: FrameElement) => {
+    setClip(copyLayer(el))
+    toast.success('Layer copied', { description: 'Paste it into any frame with Ctrl+V.' })
+  }
+
+  const pasteLayer = () => {
+    const layer = copiedLayer()
+    if (!layer || !frame) return
+    // Pasted where it was copied from, it would hide the original: step it aside
+    const onTop = elements.some((e) => e.type === layer.type && e.value === layer.value && e.x === layer.x && e.y === layer.y)
+    addElement({ ...layer, x: layer.x + (onTop ? 4 : 0), y: layer.y + (onTop ? 4 : 0) })
+  }
+
   const moveLayer = (el: FrameElement, dir: -1 | 1) => {
     if (!frame) return
     const ids = elements.map((e) => e.id)
@@ -156,7 +184,19 @@ export function SetEditorPage() {
         duplicateFrame()
         return
       }
+      // Paste needs no selection: the layer lands on the frame being shown
+      if (mod && !e.shiftKey && e.key.toLowerCase() === 'v' && frame) {
+        e.preventDefault()
+        pasteLayer()
+        return
+      }
       if (!selected || !frame) return
+      // Text highlighted on the page is what Ctrl+C is for, not the layer
+      if (mod && !e.shiftKey && e.key.toLowerCase() === 'c' && !window.getSelection()?.toString()) {
+        e.preventDefault()
+        copySelected(selected)
+        return
+      }
       const step = e.shiftKey ? 8 : 1
       const nudge: Record<string, [number, number]> = {
         ArrowLeft: [-step, 0],
@@ -299,6 +339,7 @@ export function SetEditorPage() {
           selectedId={selectedId}
           onSelect={setSelectedId}
           onReorder={(ids) => frame && doc.reorderElements(frame.id, ids)}
+          onPaste={clip && frame ? pasteLayer : undefined}
           onAdd={addElement}
           onAddSprite={(id) => addSprite(id)}
           spriteList={spriteList}
@@ -341,6 +382,7 @@ export function SetEditorPage() {
                   onChange={(patch) => doc.updateElement(frame.id, selected.id, patch)}
                   onMove={(dir) => moveLayer(selected, dir)}
                   onDuplicate={() => duplicateElement(selected)}
+                  onCopy={() => copySelected(selected)}
                   onDelete={() => doc.deleteElement(frame.id, selected.id)}
                 />
               ) : frame ? (

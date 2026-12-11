@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Copy, Gauge, Image, Link2, Link2Off, RectangleHorizontal, Trash2, Type } from 'lucide-react'
+import { ArrowDown, ArrowUp, ClipboardCopy, Copy, Gauge, Image, Link2, Link2Off, RectangleHorizontal, Trash2, Type } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -270,6 +270,7 @@ export function ElementInspector({
   onChange,
   onMove,
   onDuplicate,
+  onCopy,
   onDelete,
 }: {
   element: FrameElement
@@ -282,6 +283,8 @@ export function ElementInspector({
   onChange: (patch: Partial<FrameElement>) => void
   onMove: (dir: -1 | 1) => void
   onDuplicate: () => void
+  /** Copies the layer, to paste into another frame. */
+  onCopy: () => void
   onDelete: () => void
 }) {
   const meta = TYPE_META[element.type] ?? TYPE_META.text
@@ -312,8 +315,11 @@ export function ElementInspector({
           <Button variant="ghost" size="icon" onClick={() => onMove(-1)} disabled={index === 0} aria-label="Send backward">
             <ArrowDown />
           </Button>
-          <Button variant="ghost" size="icon" onClick={onDuplicate} aria-label="Duplicate element">
+          <Button variant="ghost" size="icon" onClick={onDuplicate} aria-label="Duplicate element" title="Duplicate on this frame (Ctrl+D)">
             <Copy />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={onCopy} aria-label="Copy layer" title="Copy, to paste into another frame (Ctrl+C)">
+            <ClipboardCopy />
           </Button>
           <Button variant="ghost" size="icon" onClick={onDelete} aria-label="Delete element" className="hover:text-destructive">
             <Trash2 />
@@ -423,7 +429,7 @@ export function ElementInspector({
         <ElementColorField element={element} onChange={onChange} mono={isMono(driverType)} />
       )}
       <p className="text-xs text-muted-foreground">
-        Drag on the canvas, or use arrow keys to nudge (Shift = 8px). Delete removes, Ctrl+D duplicates.
+        Drag on the canvas, or use arrow keys to nudge (Shift = 8px). Delete removes, Ctrl+D duplicates. Ctrl+C copies the layer and Ctrl+V pastes it, into this frame or any other.
       </p>
     </div>
   )

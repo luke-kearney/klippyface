@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { ChevronRight, GripVertical, Plus, Search } from 'lucide-react'
+import { ChevronRight, ClipboardPaste, GripVertical, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { ScrollArea } from '@/components/ui/scroll-area'
@@ -76,6 +76,8 @@ interface Props {
   onSelect: (id: string) => void
   /** Element ids back to front, as the frame keeps them. */
   onReorder: (ids: string[]) => void
+  /** Puts the copied layer on this frame; absent when nothing has been copied. */
+  onPaste?: () => void
   onAdd: (el: Pick<FrameElement, 'type' | 'value'> & Partial<FrameElement>) => void
   onAddSprite: (id: string) => void
   spriteList: Sprite[]
@@ -90,6 +92,7 @@ export function Toolbox({
   selectedId,
   onSelect,
   onReorder,
+  onPaste,
   onAdd,
   onAddSprite,
   spriteList,
@@ -107,7 +110,23 @@ export function Toolbox({
     <aside className="relative hidden shrink-0 flex-col border-r lg:flex" style={{ width }}>
       <ScrollArea className="min-h-0 flex-1">
         <div className="grid gap-4 p-3">
-          <Section title="Layers" open={!isClosed('layers')} onToggle={() => toggle('layers')}>
+          <Section
+            title="Layers"
+            open={!isClosed('layers')}
+            onToggle={() => toggle('layers')}
+            action={
+              onPaste && (
+                <button
+                  onClick={onPaste}
+                  disabled={disabled}
+                  title="Paste the copied layer onto this frame (Ctrl+V)"
+                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+                >
+                  <ClipboardPaste className="size-3.5" /> Paste
+                </button>
+              )
+            }
+          >
             <LayerList
               elements={elements}
               selectedId={selectedId}
