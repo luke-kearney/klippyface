@@ -412,7 +412,7 @@ public static class NodesApi
                     }
                     case "heartbeat":
                     {
-                        statusService.Heartbeat(macAddress, ReadChipTemperature(msg));
+                        statusService.Heartbeat(macAddress, ReadChipTemperature(msg), ReadMemory(msg));
                         await PersistLastSeenAsync(scopeFactory, dbNodeId);
                         break;
                     }
@@ -432,6 +432,17 @@ public static class NodesApi
     /// The heartbeat's <c>chip_temp_c</c>: a believable °C value, <c>null</c> for a chip
     /// without a usable sensor, or left out (older firmware, no reading yet).
     /// </summary>
+    /// <summary>The memory figures of a heartbeat; null when it carries no heap_free.</summary>
+    public static NodeMemory? ReadMemory(JsonObject heartbeat)
+    {
+        static long? Bytes(JsonObject o, string key) =>
+            o.TryGetPropertyValue(key, out var v) && v is JsonValue n && n.TryGetValue<long>(out var b) && b >= 0 ? b : null;
+
+        return Bytes(heartbeat, "heap_free") is { } free
+            ? new NodeMemory(free, Bytes(heartbeat, "heap_total"), Bytes(heartbeat, "psram_free"), Bytes(heartbeat, "psram_total"))
+            : null;
+    }
+
     public static ChipReading ReadChipTemperature(JsonObject heartbeat)
     {
         if (!heartbeat.TryGetPropertyValue("chip_temp_c", out var value)) return ChipReading.Unknown;
@@ -446,6 +457,7 @@ public static class NodesApi
         var chip = statusService.GetChipReading(node.MacAddress);
         node.ChipTemperature = chip.Celsius;
         node.ChipTemperatureSupported = chip.Supported;
+        node.Memory = statusService.GetMemory(node.MacAddress);
         node.FirmwareUpdateAvailable = ReleaseVersion.IsNewer(ReleaseVersion.Current, node.FirmwareVersion);
     }
 
