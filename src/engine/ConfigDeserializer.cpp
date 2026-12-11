@@ -4,7 +4,8 @@ static const char* TAG = "CONFIG";
 
 bool ConfigDeserializer::deserialize(char* json, NodeConfig& outConfig) {
     JsonDocument doc;
-    DeserializationError error = deserializeJson(doc, json);
+    // An element's "bar" object is 11 levels down, one past ArduinoJson's default limit
+    DeserializationError error = deserializeJson(doc, json, DeserializationOption::NestingLimit(16));
 
     if (error) {
         Serial.printf("[%s] JSON parse error: %s\n", TAG, error.c_str());
