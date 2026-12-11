@@ -41,6 +41,13 @@ public class StarterPackService
         _ => null,
     };
 
+    /// <summary>Folder for the starter groups of one display: "Starter · Round 240".</summary>
+    private static string FolderFor(StarterPack pack, string? profile)
+    {
+        if (string.IsNullOrEmpty(profile)) return "Starter · OLED 128×64";
+        return pack.Profiles?.TryGetValue(profile, out var p) == true ? $"Starter · {p.Label}" : $"Starter · {profile}";
+    }
+
     /// <summary>Base groups plus the profile packs for every display in the system.</summary>
     public async Task<StarterPackResult> ImportForDisplaysAsync()
     {
@@ -87,6 +94,7 @@ public class StarterPackService
                 Id = g.Id,
                 Label = g.Label,
                 Profile = g.Profile ?? string.Empty,
+                Folder = FolderFor(pack, g.Profile),
                 SortOrder = orderBase + g.SortOrder,
             };
             for (var si = 0; si < g.Sets.Count; si++)

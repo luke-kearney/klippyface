@@ -24,6 +24,7 @@ public static class LibraryApi
             if (string.IsNullOrWhiteSpace(group.Id))
                 return Results.BadRequest("Group ID is required");
 
+            group.Folder = (group.Folder ?? string.Empty).Trim();
             group.CreatedAt = DateTime.UtcNow;
             group.UpdatedAt = DateTime.UtcNow;
             db.Groups.Add(group);
@@ -46,13 +47,17 @@ public static class LibraryApi
             var group = await db.Groups.FindAsync(id);
             if (group is null) return Results.NotFound();
 
+            // A folder is only where the Web UI files the group: moving it changes nothing a node shows
+            var shownChanged = group.Label != input.Label || group.Description != input.Description
+                || group.Profile != input.Profile || group.SortOrder != input.SortOrder;
             group.Label = input.Label;
             group.Description = input.Description;
             group.Profile = input.Profile;
+            group.Folder = (input.Folder ?? string.Empty).Trim();
             group.SortOrder = input.SortOrder;
             group.UpdatedAt = DateTime.UtcNow;
             await db.SaveChangesAsync();
-            await publisher.MarkGroupPendingAsync(id);
+            if (shownChanged) await publisher.MarkGroupPendingAsync(id);
             return Results.Ok(group);
         });
 
@@ -78,6 +83,7 @@ public static class LibraryApi
                 Label = group.Label,
                 Description = group.Description,
                 Profile = group.Profile,
+                Folder = group.Folder,
                 SortOrder = group.SortOrder,
                 CreatedAt = group.CreatedAt,
                 UpdatedAt = DateTime.UtcNow,

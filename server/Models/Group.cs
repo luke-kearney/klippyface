@@ -9,6 +9,8 @@ public class Group
     public string Description { get; set; } = string.Empty;
     /// <summary>Display profile the faces are drawn for (Web UI previews), e.g. "round240"; '' = default OLED.</summary>
     public string Profile { get; set; } = string.Empty;
+    /// <summary>Folder the Web UI files the group under; '' = unfiled. Only for finding groups: nodes never see it.</summary>
+    public string Folder { get; set; } = string.Empty;
     public int SortOrder { get; set; } = 0;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
