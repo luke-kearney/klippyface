@@ -51,6 +51,8 @@ struct FrameElement {
     int16_t     x       = 0;
     int16_t     y       = 0;
     uint8_t     size    = 1;   // font scale for text/data values, pixel scale for sprites
+    int16_t     width   = 0;   // sprites and images: drawn at this size when both are set,
+    int16_t     height  = 0;   // else at their own size times `size`
     BarSpec     bar;           // bars only; value is the data key (0-1) and x, y the centre
 };
 

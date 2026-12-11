@@ -115,12 +115,33 @@ static const uint8_t BAYER[4][4] = {
     {15, 7, 13, 5},
 };
 
-// An image sprite: 16-bit colour pixels, skipping the see-through ones. A
-// monochrome panel gets it dithered. Nothing is drawn until the image has
-// been fetched; the frame redraws when it arrives.
+// The size a sprite or image element is drawn at: the one it was given, or its
+// own size times the element's whole-number scale
+static void drawnSize(const FrameElement& element, const Sprite& sprite, int16_t& w, int16_t& h) {
+    if (element.width > 0 && element.height > 0) {
+        w = element.width;
+        h = element.height;
+    } else {
+        w = sprite.width * element.size;
+        h = sprite.height * element.size;
+    }
+}
+
+// The source row or column a destination one shows when `source` pixels are
+// stretched over `drawn`: the nearest, measured from pixel centres. A whole
+// multiple repeats each pixel evenly. The web editor maps the same way.
+static inline int16_t sourceOf(int16_t d, int16_t source, int16_t drawn) {
+    return (int16_t)(((int32_t)(2 * d + 1) * source) / (2 * (int32_t)drawn));
+}
+
+// An image sprite: 16-bit colour pixels, skipping the see-through ones, scaled
+// to the element's size. A monochrome panel gets it dithered. Nothing is drawn
+// until the image has been fetched; the frame redraws when it arrives.
 static void renderImageSprite(const FrameElement& element, const Sprite& sprite, DisplayDriver& display) {
-    int16_t scale = element.size;
-    if (!display.rowsVisible(element.y, sprite.height * scale)) return;
+    int16_t w;
+    int16_t h;
+    drawnSize(element, sprite, w, h);
+    if (!display.rowsVisible(element.y, h)) return;
 
     const uint8_t* data = imageStore().acquire(element.value, sprite.imageVersion, sprite.imageBytes);
     if (!data) return;
@@ -130,32 +151,60 @@ static void renderImageSprite(const FrameElement& element, const Sprite& sprite,
     const uint8_t* mask = sprite.imageBytes > pixelBytes ? data + pixelBytes : nullptr;
     bool color = display.isColor();
 
-    for (int16_t py = 0; py < sprite.height; py++) {
-        int16_t y = element.y + py * scale;
-        if (y + scale <= 0 || y >= display.height() || !display.rowsVisible(y, scale)) continue;
-        for (int16_t px = 0; px < sprite.width; px++) {
+    for (int16_t dy = 0; dy < h; dy++) {
+        int16_t y = element.y + dy;
+        if (y < 0 || y >= display.height() || !display.rowsVisible(y, 1)) continue;
+        int16_t py = sourceOf(dy, sprite.height, h);
+        for (int16_t dx = 0; dx < w; dx++) {
+            int16_t x = element.x + dx;
+            if (x < 0 || x >= display.width()) continue;
+            int16_t px = sourceOf(dx, sprite.width, w);
             if (mask && !(mask[py * stride + px / 8] & (0x80 >> (px % 8)))) continue;
-            int16_t x = element.x + px * scale;
-            if (x + scale <= 0 || x >= display.width()) continue;
 
             const uint8_t* p = data + ((size_t)py * sprite.width + px) * 2;
             uint16_t pixel = p[0] | (p[1] << 8);
             uint32_t r = (((pixel >> 11) & 0x1F) * 527 + 23) >> 6;
             uint32_t g = (((pixel >> 5) & 0x3F) * 259 + 33) >> 6;
             uint32_t b = ((pixel & 0x1F) * 527 + 23) >> 6;
-            uint32_t rgb;
             if (color) {
-                rgb = (r << 16) | (g << 8) | b;
+                display.drawPixel(x, y, (r << 16) | (g << 8) | b);
             } else {
+                // Dithered by where it lands, so the pattern stays fine however the image is scaled
                 uint32_t luminance = (r * 77 + g * 150 + b * 29) >> 8;
-                if (luminance <= (uint32_t)BAYER[py & 3][px & 3] * 16 + 8) continue;
-                rgb = 0xFFFFFF;
+                if (luminance > (uint32_t)BAYER[dy & 3][dx & 3] * 16 + 8) display.drawPixel(x, y, 0xFFFFFF);
             }
-            if (scale == 1) display.drawPixel(x, y, rgb);
-            else display.fillRect(x, y, scale, scale, rgb);
         }
     }
     imageStore().release();
+}
+
+// A 1-bit sprite stretched to the element's size, a row at a time as runs
+static void renderScaledSprite(const FrameElement& element, const Sprite& sprite, DisplayDriver& display,
+                               uint32_t color) {
+    int16_t w = element.width;
+    int16_t h = element.height;
+    if (!display.rowsVisible(element.y, h)) return;
+    size_t stride = (sprite.width + 7) / 8;
+    const uint8_t* data = sprite.rawData();
+
+    for (int16_t dy = 0; dy < h; dy++) {
+        int16_t y = element.y + dy;
+        if (y < 0 || y >= display.height() || !display.rowsVisible(y, 1)) continue;
+        const uint8_t* row = data + sourceOf(dy, sprite.height, h) * stride;
+        int16_t runStart = 0;
+        int16_t runLength = 0;
+        for (int16_t dx = 0; dx < w; dx++) {
+            int16_t px = sourceOf(dx, sprite.width, w);
+            if (row[px / 8] & (0x80 >> (px % 8))) {
+                if (runLength == 0) runStart = dx;
+                runLength++;
+            } else if (runLength > 0) {
+                display.fillRect(element.x + runStart, y, runLength, 1, color);
+                runLength = 0;
+            }
+        }
+        if (runLength > 0) display.fillRect(element.x + runStart, y, runLength, 1, color);
+    }
 }
 
 static void renderSpriteElement(const FrameElement& element, DisplayDriver& display,
@@ -180,9 +229,13 @@ static void renderSpriteElement(const FrameElement& element, DisplayDriver& disp
         return;
     }
     uint32_t color = elementColor(element, state, display);
-    if (!display.rowsVisible(element.y, sprite.height * element.size)) return;
     size_t stride = (sprite.width + 7) / 8;
     bool oneBit = sprite.byteSize() == stride * sprite.height;
+    if (oneBit && element.width > 0 && element.height > 0) {
+        renderScaledSprite(element, sprite, display, color);
+        return;
+    }
+    if (!display.rowsVisible(element.y, sprite.height * element.size)) return;
     if (element.size > 1 && oneBit) {
         // 1-bit rows, MSB = leftmost pixel; each lit pixel becomes a size x size block
         const uint8_t* data = sprite.rawData();

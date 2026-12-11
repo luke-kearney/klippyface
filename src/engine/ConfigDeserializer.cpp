@@ -241,6 +241,8 @@ void ConfigDeserializer::parseElement(JsonObject& elJson, FrameElement& outEl) {
         outEl.color = 0xFFFFFF;
     }
     outEl.colorKey = elJson["color_key"] | "";
+    outEl.width = constrain((int)(elJson["w"] | 0), 0, 800);
+    outEl.height = constrain((int)(elJson["h"] | 0), 0, 800);
 
     if (outEl.type == FrameElement::Bar) {
         JsonObjectConst barJson = elJson["bar"];
