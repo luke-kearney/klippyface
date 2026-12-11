@@ -12,6 +12,10 @@
 #include "wifi/CaptivePortal.h"
 #include "wifi/ImprovSerial.h"
 #include "KlippyfaceVersion.h"
+#include <esp_heap_caps.h>
+
+// Allocations larger than this come from PSRAM on boards that have it
+static const size_t PSRAM_MALLOC_OVER_BYTES = 64;
 
 // -------------------------------------------------------------------
 // Global instances
@@ -333,6 +337,14 @@ void setup() {
     delay(1000);
     Serial.println();
     Serial.printf("[BOOT] Klippyface Display System v%s\n", KLIPPYFACE_VERSION);
+
+    // A config with long animations is thousands of small pieces: frames, their
+    // elements, their strings. By default only allocations over 4 KB go to
+    // PSRAM, so all of those came out of the ~300 KB internal heap and two big
+    // animations left it with about 1 KB. Send everything but the smallest
+    // there instead; WiFi and the drivers ask for internal memory by name and
+    // are unaffected.
+    if (psramFound()) heap_caps_malloc_extmem_enable(PSRAM_MALLOC_OVER_BYTES);
     Serial.printf("[BOOT] Board %s, %s rev %d, %d cores, %d MB flash, %d KB PSRAM\n",
                   BOARD_NAME,
                   ESP.getChipModel(),
