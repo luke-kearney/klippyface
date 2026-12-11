@@ -223,6 +223,7 @@ export function GroupDetailPage() {
                 >
                   <ArrowRight />
                 </Button>
+                <RenameSetDialog groupId={group.id} set={s} />
                 <DuplicateSetButton groupId={group.id} set={s} />
                 <DeleteSetButton groupId={group.id} set={s} />
               </div>
@@ -259,6 +260,70 @@ function GroupTitle({ label: saved, onSave }: { label: string; onSave: (label: s
         </Button>
       )}
     </form>
+  )
+}
+
+/** A set's name and description, changed without opening the editor. */
+function RenameSetDialog({ groupId, set }: { groupId: string; set: Set }) {
+  const [open, setOpen] = useState(false)
+  const [label, setLabel] = useState(set.label)
+  const [description, setDescription] = useState(set.description)
+
+  const save = useApiMutation(
+    () =>
+      api.updateSet(set.id, {
+        label: label.trim(),
+        description: description.trim(),
+        loopCount: set.loopCount,
+        frameTime: set.frameTime,
+        sortOrder: set.sortOrder,
+      }),
+    { invalidate: [keys.group(groupId)], success: 'Set renamed', onSuccess: () => setOpen(false) },
+  )
+  const unchanged = label.trim() === set.label && description.trim() === set.description
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        setOpen(o)
+        if (o) {
+          setLabel(set.label)
+          setDescription(set.description)
+        }
+      }}
+    >
+      <DialogTrigger asChild>
+        <Button variant="ghost" size="icon" aria-label="Rename set" title="Rename this set">
+          <Pencil />
+        </Button>
+      </DialogTrigger>
+      <DialogContent>
+        <form
+          className="grid gap-4"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (label.trim() && !unchanged) save.mutate(undefined)
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle>Rename “{set.label || 'Untitled set'}”</DialogTitle>
+            <DialogDescription>Only the name and description change; its frames stay as they are.</DialogDescription>
+          </DialogHeader>
+          <Field label="Label">
+            <Input value={label} onChange={(e) => setLabel(e.target.value)} autoFocus />
+          </Field>
+          <Field label="Description" hint="Optional.">
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+          </Field>
+          <DialogFooter>
+            <Button type="submit" disabled={!label.trim() || unchanged || save.isPending}>
+              Save
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 
