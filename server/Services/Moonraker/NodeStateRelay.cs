@@ -59,7 +59,17 @@ public sealed class NodeStateRelay(
     {
         var targets = ConnectedNodes().Where(m => mac is null || m == mac).ToList();
         foreach (var target in targets)
-            await OnNodeHelloAsync(target);
+        {
+            // A node whose socket just died mustn't keep the rest from being told
+            try
+            {
+                await OnNodeHelloAsync(target);
+            }
+            catch (Exception e)
+            {
+                log.LogWarning("Couldn't resend printer state to {Node}: {Message}", target, e.Message);
+            }
+        }
     }
 
     public Task OnPrintersChangedAsync() => ResyncAsync();

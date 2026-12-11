@@ -227,6 +227,20 @@ public class NodeStateRelayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_dead_socket_does_not_stop_a_resync()
+    {
+        await HelloAllAsync();
+        _sockets[Desk].Broken = true;
+        await SetPrinterAsync(Shelf, PrinterB);
+
+        await _relay.ResyncAsync();
+
+        var state = _sockets[Shelf].Messages.Single(m => m["type"]!.GetValue<string>() == "state");
+        Assert.Equal(22.0, state["values"]!["heater_bed.temperature"]!.GetValue<double>());
+        Assert.Single(_sockets[Garage].Messages, m => m["type"]!.GetValue<string>() == "state");
+    }
+
+    [Fact]
     public async Task Nodes_of_a_removed_printer_follow_the_default()
     {
         await HelloAllAsync();
