@@ -142,6 +142,29 @@ public class NodeStateRelayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_combined_temperature_key_sends_the_temperature_and_the_target()
+    {
+        using (var scope = _services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<KlippyfaceDbContext>();
+            var frame = await db.Frames.FirstAsync(f => f.Set.GroupId == "idle");
+            db.FrameElements.Add(new FrameElement { FrameId = frame.Id, Type = "datavalue", Value = "extruder.temps" });
+            await db.SaveChangesAsync();
+        }
+        _store.Apply(JsonNode.Parse("""{"extruder": {"target": 220.0}}""")!.AsObject());
+
+        await _relay.OnNodeHelloAsync(Shelf);
+
+        var values = _sockets[Shelf].Messages[1]["values"]!.AsObject();
+        Assert.Equal(210.0, values["extruder.temperature"]!.GetValue<double>());
+        Assert.Equal(220.0, values["extruder.target"]!.GetValue<double>());
+
+        _sockets[Shelf].Messages.Clear();
+        await _relay.OnStateChangedAsync(PrinterA, _store.Apply(JsonNode.Parse("""{"extruder": {"target": 0.0}}""")!.AsObject()));
+        Assert.Equal(0.0, Assert.Single(_sockets[Shelf].Messages)["values"]!["extruder.target"]!.GetValue<double>());
+    }
+
+    [Fact]
     public async Task Connection_changes_go_to_the_printers_nodes()
     {
         await HelloAllAsync();

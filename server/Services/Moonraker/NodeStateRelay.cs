@@ -197,6 +197,8 @@ public sealed class NodeStateRelay(
                 .Select(e => e.ColorKey)
                 .Distinct()
                 .ToListAsync());
+            // Keys the firmware puts together itself ("heater_bed.temps") need their parts sent
+            keys.UnionWith(keys.SelectMany(DataKeyCatalog.Parts).ToList());
         }
         catch (Exception e)
         {
