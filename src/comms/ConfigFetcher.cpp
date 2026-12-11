@@ -6,6 +6,10 @@
 
 static const char* TAG = "CONFIG";
 
+// The newest config this firmware reads, sent with the request so the server
+// leaves out what it wouldn't understand. 2: bar elements
+static const uint8_t CONFIG_CONTRACT = 2;
+
 String ConfigFetcher::fetchConfig(const String& host, uint16_t port,
                                    bool useTls, bool tlsVerify,
                                    const String& mac) {
@@ -16,7 +20,7 @@ String ConfigFetcher::fetchConfig(const String& host, uint16_t port,
 
     String scheme = useTls ? "https" : "http";
     String url = scheme + "://" + host + ":" + String(port)
-               + "/api/config/node?mac=" + mac;
+               + "/api/config/node?mac=" + mac + "&contract=" + String(CONFIG_CONTRACT);
 
     Serial.printf("[%s] Fetching config from %s://%s:%u ...\n",
                   TAG, scheme.c_str(), host.c_str(), port);

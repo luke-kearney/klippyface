@@ -221,6 +221,8 @@ void ConfigDeserializer::parseElement(JsonObject& elJson, FrameElement& outEl) {
         outEl.type = FrameElement::Sprite;
     } else if (typeStr == "datavalue") {
         outEl.type = FrameElement::DataValue;
+    } else if (typeStr == "bar") {
+        outEl.type = FrameElement::Bar;
     } else {
         outEl.type = FrameElement::Text;
     }
@@ -238,6 +240,24 @@ void ConfigDeserializer::parseElement(JsonObject& elJson, FrameElement& outEl) {
         outEl.color = 0xFFFFFF;
     }
     outEl.colorKey = elJson["color_key"] | "";
+
+    if (outEl.type == FrameElement::Bar) {
+        JsonObjectConst barJson = elJson["bar"];
+        BarSpec& bar = outEl.bar;
+        String shape = barJson["shape"] | "";
+        bar.shape = shape == "arc" ? BarSpec::Arc : BarSpec::Line;
+        bar.w = barJson["w"] | bar.w;
+        bar.h = barJson["h"] | bar.h;
+        bar.radius = barJson["radius"] | bar.radius;
+        bar.thickness = barJson["thickness"] | bar.thickness;
+        bar.start = barJson["start"] | bar.start;
+        bar.end = barJson["end"] | bar.end;
+        bar.segments = constrain((int)(barJson["segments"] | 1), 1, 255);
+        bar.gap = constrain((int)(barJson["gap"] | 0), 0, 255);
+        String track = barJson["bg"] | "";
+        bar.track = track.length() > 0;
+        if (bar.track) bar.trackColor = hexColorToUint32(track.c_str());
+    }
 }
 
 void ConfigDeserializer::parseSprite(JsonObject& spriteJson, SpriteInfo& outSprite, const String& spriteId) {

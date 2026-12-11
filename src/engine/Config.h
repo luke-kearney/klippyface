@@ -11,13 +11,36 @@
 #include <ArduinoJson.h>
 
 // -------------------------------------------------------------------
+// BarSpec — the shape of a bar element: a straight bar, or an arc of a ring
+// -------------------------------------------------------------------
+struct BarSpec {
+    enum Shape : uint8_t {
+        Line,
+        Arc
+    };
+
+    Shape       shape       = Shape::Line;
+    bool        track       = false;    // draw the unfilled part too
+    uint32_t    trackColor  = 0x000000;
+    int16_t     w           = 60;       // straight: fills along its longer side
+    int16_t     h           = 8;
+    int16_t     radius      = 30;       // arc: outer radius, and how far in the ring goes
+    int16_t     thickness   = 6;
+    int16_t     start       = 0;        // arc: degrees clockwise from the top; filled from start
+    int16_t     end         = 360;
+    uint8_t     segments    = 1;        // 1 = one solid bar
+    uint8_t     gap         = 0;        // between segments: pixels, or degrees on an arc
+};
+
+// -------------------------------------------------------------------
 // FrameElement — a single positioned element within a Frame
 // -------------------------------------------------------------------
 struct FrameElement {
     enum Type : uint8_t {
         Text,
         Sprite,
-        DataValue
+        DataValue,
+        Bar
     };
 
     Type        type    = Type::Text;
@@ -28,6 +51,7 @@ struct FrameElement {
     int16_t     x       = 0;
     int16_t     y       = 0;
     uint8_t     size    = 1;   // font scale for text/data values, pixel scale for sprites
+    BarSpec     bar;           // bars only; value is the data key (0-1) and x, y the centre
 };
 
 // -------------------------------------------------------------------
@@ -73,6 +97,9 @@ public:
     // Display string for a binding key: "210°C", "42.0%", "--" when unknown.
     // "<heater>.temps" joins that heater's temperature and target: "210/220°C"
     String resolve(const String& key) const;
+
+    // A numeric value as sent (print progress is 0-1); false when unknown or text
+    bool number(const String& key, float& out) const;
 
     // A text value as sent ("printing"; booleans read "Yes"/"No"); empty when unknown or numeric
     String text(const String& key) const;

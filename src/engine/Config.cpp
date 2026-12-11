@@ -99,6 +99,19 @@ String PrinterState::text(const String& key) const {
     return result;
 }
 
+bool PrinterState::number(const String& key, float& out) const {
+    bool found = false;
+    if (_mutex && xSemaphoreTake(_mutex, portMAX_DELAY) == pdTRUE) {
+        auto it = _values.find(key);
+        if (it != _values.end() && it->second.isNumber) {
+            out = it->second.number;
+            found = true;
+        }
+        xSemaphoreGive(_mutex);
+    }
+    return found;
+}
+
 uint32_t PrinterState::color(const String& key, uint32_t fallback) const {
     String hex = text(key);
     if (hex.startsWith("#")) hex.remove(0, 1);

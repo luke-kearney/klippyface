@@ -1,4 +1,5 @@
 #include "display/Renderer.h"
+#include "display/Bar.h"
 #include "display/FontText.h"
 
 static const char* TAG = "RENDER";
@@ -161,6 +162,10 @@ void renderFrame(const Frame& frame, DisplayDriver& display,
 
             case FrameElement::DataValue:
                 renderDataValueElement(element, display, state, scrollStep);
+                break;
+
+            case FrameElement::Bar:
+                renderBarElement(element, display, state, elementColor(element, state, display));
                 break;
         }
     }

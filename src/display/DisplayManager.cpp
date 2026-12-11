@@ -1,4 +1,5 @@
 #include "display/DisplayManager.h"
+#include "display/Bar.h"
 #include "display/Renderer.h"
 #include "display/Sprite.h"
 #include "display/DisplayFactory.h"
@@ -573,6 +574,9 @@ std::vector<String> DisplayManager::dataValues(const Frame& frame) const {
     for (const auto& element : frame.elements) {
         if (element.type == FrameElement::DataValue) {
             values.push_back(_printerState.resolve(element.value));
+        }
+        if (element.type == FrameElement::Bar) {
+            values.push_back(String(barPermille(element, &_printerState)));
         }
         if (element.colorKey.length() > 0) {
             values.push_back(_printerState.text(element.colorKey));
