@@ -15,6 +15,7 @@ import {
   Field,
   FirmwareUpdateBadge,
   ChipTemp,
+  NodeMemory,
   Loading,
   Page,
   PageHeader,
@@ -70,6 +71,11 @@ export function NodeDetailPage() {
             {(node.chipTemperature != null || node.chipTemperatureSupported === false) && (
               <>
                 {' '}· <ChipTemp node={node} />
+              </>
+            )}
+            {node.memory && (
+              <>
+                {' '}· <NodeMemory node={node} />
               </>
             )}
           </>

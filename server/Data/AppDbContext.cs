@@ -27,6 +27,7 @@ public class KlippyfaceDbContext : DbContext
             entity.Property(e => e.Status).HasConversion<string>();
             entity.Ignore(e => e.ChipTemperature);
             entity.Ignore(e => e.ChipTemperatureSupported);
+            entity.Ignore(e => e.Memory);
             entity.Ignore(e => e.FirmwareUpdateAvailable);
 
             entity.HasOne(e => e.Printer)

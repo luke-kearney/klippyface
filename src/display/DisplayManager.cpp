@@ -104,6 +104,9 @@ void DisplayManager::decodeSprites(const NodeConfig& config) {
 void DisplayManager::logHeap() const {
     Serial.printf("[%s] Heap free %u, largest block %u\n",
                   TAG, (unsigned)ESP.getFreeHeap(), (unsigned)ESP.getMaxAllocHeap());
+    if (psramFound()) {
+        Serial.printf("[%s] PSRAM free %u of %u\n", TAG, (unsigned)ESP.getFreePsram(), (unsigned)ESP.getPsramSize());
+    }
 }
 
 // Same displays, new groups/sprites: keep the drivers (no bus or panel re-init,

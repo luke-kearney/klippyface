@@ -33,6 +33,8 @@ export interface Node {
   chipTemperature: number | null
   /** False when the node reports its chip has no usable temperature sensor (classic ESP32); null when unknown. */
   chipTemperatureSupported: boolean | null
+  /** Free memory from the node's last heartbeat, in bytes; absent while offline. PSRAM is the extra RAM some boards have. */
+  memory?: { heapFree: number; heapTotal?: number | null; psramFree?: number | null; psramTotal?: number | null } | null
   displays?: NodeDisplay[]
   assignments?: Assignment[]
 }

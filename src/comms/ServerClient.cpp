@@ -161,6 +161,12 @@ void ServerClient::sendHeartbeat() {
     JsonDocument doc;
     doc["type"] = "heartbeat";
     doc["heap_free"] = ESP.getFreeHeap();
+    doc["heap_total"] = ESP.getHeapSize();
+    // The extra RAM, on boards that have it: where long animations and images live
+    if (psramFound()) {
+        doc["psram_free"] = ESP.getFreePsram();
+        doc["psram_total"] = ESP.getPsramSize();
+    }
     doc["uptime_s"] = millis() / 1000;
     doc["rssi"] = WiFi.RSSI();
     doc["display_count"] = 2;

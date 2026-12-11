@@ -52,4 +52,17 @@ public class ChipTemperatureTests : IDisposable
         _status.Unregister(Mac, socket);
         Assert.Equal(ChipReading.Unknown, _status.GetChipReading(Mac));
     }
+
+    [Fact]
+    public void A_heartbeat_carries_the_nodes_memory()
+    {
+        var full = NodesApi.ReadMemory(JsonNode.Parse("""{"heap_free": 187644, "heap_total": 327680, "psram_free": 1790000, "psram_total": 2094080}""")!.AsObject());
+        Assert.Equal(new NodeMemory(187644, 327680, 1790000, 2094080), full);
+
+        // A board without PSRAM, on firmware from before the totals were sent
+        var bare = NodesApi.ReadMemory(JsonNode.Parse("""{"heap_free": 91000}""")!.AsObject());
+        Assert.Equal(new NodeMemory(91000, null, null, null), bare);
+
+        Assert.Null(NodesApi.ReadMemory(JsonNode.Parse("""{"rssi": -60}""")!.AsObject()));
+    }
 }

@@ -82,11 +82,12 @@ public class NodeStatusService : IDisposable
     }
 
     /// <param name="chip">The chip temperature the heartbeat carried; <see cref="ChipReading.Unknown"/> if none.</param>
-    public bool Heartbeat(string nodeId, ChipReading? chip = null)
+    /// <param name="memory">The free memory it carried; null if none.</param>
+    public bool Heartbeat(string nodeId, ChipReading? chip = null, NodeMemory? memory = null)
     {
         if (_connections.TryGetValue(nodeId, out var conn))
         {
-            conn = conn with { LastHeartbeat = DateTime.UtcNow, Chip = chip ?? ChipReading.Unknown };
+            conn = conn with { LastHeartbeat = DateTime.UtcNow, Chip = chip ?? ChipReading.Unknown, Memory = memory };
             _connections[nodeId] = conn;
             return true;
         }
@@ -103,6 +104,10 @@ public class NodeStatusService : IDisposable
     /// The chip temperature from the node's last heartbeat; <see cref="ChipReading.Unknown"/>
     /// while it's offline or before its first heartbeat.
     /// </summary>
+    /// <summary>The free memory from the node's last heartbeat; null while it's offline or its firmware doesn't say.</summary>
+    public NodeMemory? GetMemory(string nodeId) =>
+        IsOnline(nodeId) && _connections.TryGetValue(nodeId, out var conn) ? conn.Memory : null;
+
     public ChipReading GetChipReading(string nodeId) =>
         IsOnline(nodeId) && _connections.TryGetValue(nodeId, out var conn) ? conn.Chip : ChipReading.Unknown;
 
@@ -251,6 +256,7 @@ public class NodeStatusService : IDisposable
     )
     {
         public ChipReading Chip { get; init; } = ChipReading.Unknown;
+        public NodeMemory? Memory { get; init; }
     }
 }
 
@@ -264,3 +270,10 @@ public readonly record struct ChipReading(bool? Supported, double? Celsius)
     public static readonly ChipReading Unknown = new(null, null);
     public static readonly ChipReading NotSupported = new(false, null);
 }
+
+/// <summary>
+/// A node's memory, in bytes, as its heartbeat reports it. The heap is the chip's
+/// own RAM. PSRAM is the extra RAM some boards have, where long animations and
+/// images live; null on boards without it, and totals are null on older firmware.
+/// </summary>
+public sealed record NodeMemory(long HeapFree, long? HeapTotal, long? PsramFree, long? PsramTotal);

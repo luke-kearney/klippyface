@@ -51,6 +51,12 @@ public class Node
     public bool? ChipTemperatureSupported { get; set; }
 
     /// <summary>
+    /// Free memory from the node's last heartbeat; null while offline. Live only, like
+    /// <see cref="ChipTemperature"/>.
+    /// </summary>
+    public Services.NodeMemory? Memory { get; set; }
+
+    /// <summary>
     /// The node's firmware is an older release than this server. Worked out by the
     /// node API, not stored; a dev build counts as the release it was built from.
     /// </summary>
