@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { barHit, parseBar } from '@/lib/bar'
 import { blit, createCanvas, elementBox, isMono, isRound, renderFrame } from '@/lib/render'
 import type { Bitmap } from '@/lib/sprite'
 import type { Frame, FrameElement } from '@/lib/types'
@@ -121,6 +122,23 @@ export function EditorCanvas({
   const W = profile.width * zoom
   const H = profile.height * zoom
 
+  /**
+   * The front-most element at a panel point. A bar only counts where it's drawn:
+   * a ring's box covers everything inside it, which would otherwise be unreachable.
+   */
+  const elementAt = (p: { x: number; y: number }) => {
+    for (let i = elements.length - 1; i >= 0; i--) {
+      const el = elements[i]
+      if (el.type === 'bar') {
+        if (barHit(el.x, el.y, parseBar(el.barConfig), p.x, p.y)) return el
+        continue
+      }
+      const b = elementBox(el, sprites)
+      if (p.x >= b.x && p.x < b.x + b.w && p.y >= b.y && p.y < b.y + b.h) return el
+    }
+    return null
+  }
+
   /** Shift `box` onto nearby snap lines unless snapping is off or Alt is held. */
   const snapped = (box: Box, skipId: string | null, e: { altKey: boolean }) => {
     if (!snap || e.altKey) return { dx: 0, dy: 0, guides: null }
@@ -227,13 +245,19 @@ export function EditorCanvas({
                   onPointerLeave={() => setHoverId(null)}
                   onPointerDown={(e) => {
                     e.stopPropagation()
+                    // A bar's box is bigger than the bar: off the bar, the click is for what's under it
+                    const target = el.type === 'bar' ? elementAt(toPanel(e)) : el
+                    onSelect(target?.id ?? null)
+                    if (!target) return
                     e.currentTarget.setPointerCapture(e.pointerId)
-                    onSelect(el.id)
-                    drag.current = { el, startX: e.clientX, startY: e.clientY, px: el.x, py: el.y, moved: false }
+                    drag.current = { el: target, startX: e.clientX, startY: e.clientY, px: target.x, py: target.y, moved: false }
                   }}
                   onPointerMove={(e) => {
                     const d = drag.current
-                    if (!d) return
+                    if (!d) {
+                      if (el.type === 'bar') setHoverId(elementAt(toPanel(e))?.id ?? null)
+                      return
+                    }
                     // A click without movement mustn't snap the element somewhere new.
                     const still =
                       Math.round((e.clientX - d.startX) / zoom) === 0 && Math.round((e.clientY - d.startY) / zoom) === 0

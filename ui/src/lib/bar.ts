@@ -225,3 +225,14 @@ export function drawBar(
     }
   }
 }
+
+/**
+ * Whether a panel point is on the bar itself, give or take `slack` pixels, so a
+ * click inside a ring's hole can go to whatever is drawn there.
+ */
+export function barHit(x: number, y: number, bar: BarConfig, px: number, py: number, slack = 2): boolean {
+  const { along } = barGeometry(x, y, bar, 0)
+  for (let dy = -slack; dy <= slack; dy++)
+    for (let dx = -slack; dx <= slack; dx++) if (along(px + dx, py + dy) >= 0) return true
+  return false
+}
