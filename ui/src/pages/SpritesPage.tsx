@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent, type ReactNode } from 'react'
+import { useMemo, useState, type DragEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ChevronRight, Copy, Folder, FolderInput, Image, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { EmptyState, ErrorState, Field, Loading, Page, PageHeader } from '@/components/common'
+import { MoveToFolderDialog } from '@/components/MoveToFolderDialog'
 import { SpriteThumb } from '@/components/SpriteThumb'
 import { keys, useApiMutation, useDuplicateSprite, useSpriteBitmaps, useSprites } from '@/hooks/queries'
 import { api, sanitizeId, slugify } from '@/lib/api'
@@ -216,7 +217,7 @@ function SpriteCard({
         </Card>
       </Link>
       <div className="absolute top-2 right-2 flex gap-1">
-        <MoveToFolderDialog sprite={s} folders={folders} onMove={onMove}>
+        <MoveToFolderDialog name={s.label || s.id} current={s.folder} folders={folders} onMove={onMove}>
           <Button
             variant="secondary"
             size="icon"
@@ -240,82 +241,6 @@ function SpriteCard({
         </Button>
       </div>
     </div>
-  )
-}
-
-function MoveToFolderDialog({
-  sprite,
-  folders,
-  onMove,
-  children,
-}: {
-  sprite: Sprite
-  folders: string[]
-  onMove: (folder: string) => Promise<unknown>
-  children: ReactNode
-}) {
-  const [open, setOpen] = useState(false)
-  const [folder, setFolder] = useState(sprite.folder)
-  const [busy, setBusy] = useState(false)
-  const submit = async (f: string) => {
-    setBusy(true)
-    try {
-      await onMove(f.trim())
-      setOpen(false)
-    } catch {
-      // toasted by the mutation
-    } finally {
-      setBusy(false)
-    }
-  }
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        setOpen(o)
-        if (o) setFolder(sprite.folder)
-      }}
-    >
-      <DialogTrigger asChild>{children}</DialogTrigger>
-      <DialogContent>
-        <form
-          className="grid gap-4"
-          onSubmit={(e) => {
-            e.preventDefault()
-            submit(folder)
-          }}
-        >
-          <DialogHeader>
-            <DialogTitle>Move “{sprite.label || sprite.id}”</DialogTitle>
-            <DialogDescription>Pick a folder or type a new name. Leave empty for Unfiled.</DialogDescription>
-          </DialogHeader>
-          <Field label="Folder">
-            <Input value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="Unfiled" autoFocus />
-          </Field>
-          {folders.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {['', ...folders].map((f) => (
-                <Button
-                  key={f || '(unfiled)'}
-                  type="button"
-                  size="sm"
-                  variant={f === folder.trim() ? 'default' : 'outline'}
-                  disabled={busy}
-                  onClick={() => submit(f)}
-                >
-                  <Folder /> {f || 'Unfiled'}
-                </Button>
-              ))}
-            </div>
-          )}
-          <DialogFooter>
-            <Button type="submit" disabled={busy || folder.trim() === sprite.folder}>
-              Move
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   )
 }
 

@@ -107,6 +107,8 @@ export interface Group {
   description: string
   /** Display profile the faces are drawn for (DISPLAY_PROFILES id); '' = default OLED. */
   profile: string
+  /** Folder the group is filed under in the Web UI; '' = unfiled. */
+  folder: string
   sortOrder: number
   createdAt: string
   updatedAt: string

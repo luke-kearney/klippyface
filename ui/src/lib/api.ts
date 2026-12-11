@@ -131,10 +131,10 @@ export const api = {
   // Groups
   getGroups: () => get<Group[]>('/api/groups'),
   getGroup: (id: string) => get<Group>(`/api/groups/${id}`),
-  createGroup: (d: Pick<Group, 'id' | 'label' | 'description' | 'sortOrder'>) => post<Group>('/api/groups', d),
+  createGroup: (d: Pick<Group, 'id' | 'label' | 'description' | 'profile' | 'folder' | 'sortOrder'>) => post<Group>('/api/groups', d),
   /** Adds the built-in faces; existing sprite/group ids are left alone. */
   importStarterPack: () => post<{ spritesAdded: number; groupsAdded: number }>('/api/starter-pack', {}),
-  updateGroup: (id: string, d: Pick<Group, 'label' | 'description' | 'profile' | 'sortOrder'>) => put<Group>(`/api/groups/${id}`, d),
+  updateGroup: (id: string, d: Pick<Group, 'label' | 'description' | 'profile' | 'folder' | 'sortOrder'>) => put<Group>(`/api/groups/${id}`, d),
   /** Repoints sets, assignments and preset swaps; GCODE macros must be updated by hand. */
   renameGroup: (id: string, newId: string) => post<Group>(`/api/groups/${id}/rename`, { id: newId }),
   deleteGroup: (id: string) => del(`/api/groups/${id}`),

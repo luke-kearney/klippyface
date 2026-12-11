@@ -83,6 +83,7 @@ CREATE TABLE groups (
     label       TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     profile     TEXT NOT NULL DEFAULT '',          -- display profile the faces are drawn for (UI previews); '' = 128x64 OLED
+    folder      TEXT NOT NULL DEFAULT '',          -- folder the Web UI files the group under; '' = unfiled. Never sent to nodes
     sort_order  INTEGER NOT NULL DEFAULT 0,
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at  TEXT NOT NULL DEFAULT (datetime('now')),  -- also bumped by edits to its sets/frames/elements

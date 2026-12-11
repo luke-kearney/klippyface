@@ -5,7 +5,7 @@ import { Monitor, Pencil, Plus, Save, Sparkles, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Slider } from '@/components/ui/slider'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -22,11 +22,11 @@ import {
   relativeTime,
 } from '@/components/common'
 import { DisplayDialog, busSummary, parseBus } from '@/components/DisplayDialog'
-import { SetPlayer } from '@/components/DisplayPreview'
+import { SetPlayer, profileById } from '@/components/DisplayPreview'
 import { keys, useApiMutation, useGroups, useNode, usePrinters, useSpriteBitmaps } from '@/hooks/queries'
 import { api } from '@/lib/api'
 import { cn } from '@/lib/utils'
-import type { Assignment, Node, NodeDisplay } from '@/lib/types'
+import type { Assignment, Group, Node, NodeDisplay } from '@/lib/types'
 
 export function NodeDetailPage() {
   const { nodeId = '' } = useParams()
@@ -416,6 +416,19 @@ function DisplayCard({ node, display, assignment }: { node: Node; display: NodeD
       ? 'The only display on this node: use the node\'s brightness under Details.'
       : 'A share of the node\'s brightness. Applies when you release the slider.'
 
+  // Groups drawn for a panel this size come first; the rest stay pickable
+  const fits = (g: Group) => {
+    const p = profileById(g.profile)
+    return p.width === display.width && p.height === display.height
+  }
+  const fitting = (groups ?? []).filter(fits)
+  const otherSizes = (groups ?? []).filter((g) => !fits(g))
+  const groupItem = (g: Group) => (
+    <SelectItem key={g.id} value={g.id}>
+      {g.label || g.id}
+    </SelectItem>
+  )
+
   const groupSelect = (value: string, onChange: (v: string) => void, placeholder: string) => (
     <Select value={value || NONE} onValueChange={(v) => onChange(v === NONE ? '' : v)}>
       <SelectTrigger className="w-full min-w-0 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate">
@@ -425,11 +438,22 @@ function DisplayCard({ node, display, assignment }: { node: Node; display: NodeD
         <SelectItem value={NONE}>
           <span className="text-muted-foreground">{placeholder}</span>
         </SelectItem>
-        {groups?.map((g) => (
-          <SelectItem key={g.id} value={g.id}>
-            {g.label || g.id}
-          </SelectItem>
-        ))}
+        {fitting.length > 0 && otherSizes.length > 0 ? (
+          <>
+            <SelectGroup>
+              <SelectLabel>
+                For this display ({display.width}×{display.height})
+              </SelectLabel>
+              {fitting.map(groupItem)}
+            </SelectGroup>
+            <SelectGroup>
+              <SelectLabel>Other sizes</SelectLabel>
+              {otherSizes.map(groupItem)}
+            </SelectGroup>
+          </>
+        ) : (
+          groups?.map(groupItem)
+        )}
       </SelectContent>
     </Select>
   )

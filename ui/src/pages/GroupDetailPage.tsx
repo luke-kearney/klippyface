@@ -38,6 +38,7 @@ export function GroupDetailPage() {
         label: patch.label ?? group!.label,
         description: patch.description ?? group!.description,
         profile: patch.profile ?? group!.profile,
+        folder: group!.folder,
         sortOrder: group!.sortOrder,
       }),
     { invalidate: [keys.groups, keys.group(groupId)] },
