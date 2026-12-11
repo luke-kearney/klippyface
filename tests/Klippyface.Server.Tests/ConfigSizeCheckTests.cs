@@ -11,12 +11,12 @@ public class ConfigSizeCheckTests
     [Fact]
     public void A_small_config_suits_every_board()
     {
-        Assert.Null(ConfigSizeCheck.Check(30_000, "esp32dev", NoPsram));
-        Assert.Null(ConfigSizeCheck.Check(30_000, "esp32s3-ws-touch-lcd128", TwoMegabytes));
+        Assert.Null(ConfigSizeCheck.Check(20_000, "esp32dev", NoPsram));
+        Assert.Null(ConfigSizeCheck.Check(20_000, "esp32s3-ws-touch-lcd128", TwoMegabytes));
     }
 
     [Fact]
-    public void A_board_without_psram_cant_load_more_than_64_kb()
+    public void A_board_without_psram_cant_load_more_than_about_32_kb()
     {
         var warning = ConfigSizeCheck.Check(134_000, "esp32dev", NoPsram);
 
@@ -27,7 +27,8 @@ public class ConfigSizeCheckTests
     [Fact]
     public void A_board_without_psram_is_warned_as_it_nears_that()
     {
-        Assert.Equal("warning", ConfigSizeCheck.Check(50_000, "esp32c3", NoPsram)!.Level);
+        Assert.Equal("warning", ConfigSizeCheck.Check(28_000, "esp32c3", NoPsram)!.Level);
+        Assert.Equal("error", ConfigSizeCheck.Check(40_000, "esp32c3", NoPsram)!.Level);
     }
 
     [Fact]

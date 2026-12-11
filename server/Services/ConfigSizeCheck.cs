@@ -5,16 +5,20 @@ public sealed record ConfigSizeWarning(string Level, string Message);
 
 /// <summary>
 /// Whether a config of a given size suits a node's board. Boards without PSRAM
-/// keep everything in the chip's own RAM, and their firmware can't hold a
-/// config over 64 KB as one string at all. Boards with PSRAM keep faces there.
+/// keep everything in the chip's own RAM, which a reload needs several times
+/// the config's size of, much of it in one piece. Boards with PSRAM keep faces there.
 /// </summary>
 public static class ConfigSizeCheck
 {
-    /// <summary>The longest string firmware without PSRAM can hold (the ESP32 core's CAPACITY_MAX).</summary>
-    public const int NoPsramLimit = 65535;
+    /// <summary>
+    /// About the most a board without PSRAM can reload. Measured on a classic ESP32
+    /// (0.12.0): 32 KB failed to reload once it had run a while, because no free
+    /// block was that large; straight after a restart it loaded 37 KB, and 57 KB not at all.
+    /// </summary>
+    public const int NoPsramLimit = 32 * 1024;
 
-    /// <summary>Above this a board without PSRAM is running short: the config is parsed and kept in about 150 KB.</summary>
-    public const int NoPsramComfortable = 40 * 1024;
+    /// <summary>Above this a board without PSRAM is running short; a reload may fail.</summary>
+    public const int NoPsramComfortable = 24 * 1024;
 
     // A config takes roughly three times its size while loading: the text, the parsed
     // form, and what the node keeps. The frame buffer and images need room in PSRAM too.
@@ -30,9 +34,9 @@ public static class ConfigSizeCheck
         if (!HasPsram(board, memory))
         {
             if (configBytes > NoPsramLimit)
-                return new("error", $"This display's faces come to {kb} KB. Its board has no extra RAM and can't load more than 64 KB, so it will keep showing what it had. Assign fewer or shorter animations.");
+                return new("error", $"This display's faces come to {kb} KB. Its board has no extra RAM and can't reliably load more than about 32 KB, so it will likely keep showing what it had. Assign fewer or shorter animations.");
             if (configBytes > NoPsramComfortable)
-                return new("warning", $"This display's faces come to {kb} KB. Its board has no extra RAM, and that is close to what it can load (64 KB).");
+                return new("warning", $"This display's faces come to {kb} KB. Its board has no extra RAM, and that is close to what it can load (about 32 KB): a change may fail to load until it restarts.");
             return null;
         }
 
