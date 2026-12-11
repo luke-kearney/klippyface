@@ -34,6 +34,7 @@ ui/
     │   ├── boards.ts            # Helpers for the board presets served by GET /api/boards/presets
     │   ├── types.ts             # Mirrors server/Models
     │   ├── render.ts            # Software renderer mirroring firmware Renderer.cpp
+    │   ├── bar.ts               # Bar elements, mirroring firmware Bar.cpp
     │   ├── utils.ts             # cn() class merging
     │   ├── font5x7.ts           # Adafruit GFX classic font (same glyphs as the device)
     │   └── sprite.ts            # 1bpp encode/decode (row stride ceil(w/8), MSB-left), image import, groupByFolder

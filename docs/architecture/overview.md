@@ -85,7 +85,7 @@ stable: true
 | **Group** | A named collection of Sets. Represents a mood/state. | `"printing_faces"`, `"celebration"` |
 | **Set** | A sequence of Frames with loop control. | `"blink_cycle"`: [":)", blink sprite]×3 |
 | **Frame** | A container of positioned elements (text, sprites, data bindings). Has duration and background color. | `{duration_ms:2000, bg_color:"#000000", elements:[{type:"sprite", value:"blink", x:0, y:0}]}` |
-| **FrameElement** | A single positioned element within a frame. Has type (text/sprite/datavalue), value, color, x/y position, and optional label. | `{type:"datavalue", value:"extruder.temperature", label:"Ext", x:18, y:0}` |
+| **FrameElement** | A single positioned element within a frame. Has type (text/sprite/datavalue/bar), value, color, x/y position, and optional label. | `{type:"datavalue", value:"extruder.temperature", label:"Ext", x:18, y:0}` |
 | **Preset** | Named overrides that modify node behavior (time-based or manual). | `night_mode`: dim brightness, swap to quiet groups |
 
 ## Project Structure

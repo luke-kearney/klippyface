@@ -123,14 +123,15 @@ CREATE TABLE frame_elements (
     id          TEXT PRIMARY KEY,
     frame_id    TEXT NOT NULL REFERENCES frames(id) ON DELETE CASCADE,
     sort_order  INTEGER NOT NULL DEFAULT 0,
-    type        TEXT NOT NULL CHECK(type IN ('text','sprite','datavalue')),
+    type        TEXT NOT NULL CHECK(type IN ('text','sprite','datavalue','bar')),
     value       TEXT NOT NULL DEFAULT '',
     label       TEXT NOT NULL DEFAULT '',
     color       TEXT NOT NULL DEFAULT '#FFFFFF',
     color_key   TEXT NOT NULL DEFAULT '',          -- data key with a #RRGGBB value that colours it instead, e.g. spool.color
     x           INTEGER NOT NULL DEFAULT 0,
     y           INTEGER NOT NULL DEFAULT 0,
-    size        INTEGER NOT NULL DEFAULT 1           -- 1–8: font scale for text/datavalue, pixel scale for sprites
+    size        INTEGER NOT NULL DEFAULT 1,          -- 1–8: font scale for text/datavalue, pixel scale for sprites
+    bar_config  TEXT NOT NULL DEFAULT '{}'           -- a bar's shape as JSON: shape, w/h or radius/thickness/start/end, segments, gap, bg
 );
 ```
 

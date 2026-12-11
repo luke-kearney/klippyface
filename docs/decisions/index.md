@@ -603,3 +603,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** The `.temps` ending is part of the contract from here on. Firmware before 0.11.0 shows `--` for these keys and is otherwise unaffected. The text gets shorter when the heater turns off, so the value's width still changes then; it stays centred on its X/Y. There is no per-element choice of separator or of always showing the target: that would be the element option this avoids.
 
 ---
+
+## 2026-12-11: Bars are one element, straight or arc, with their own rasteriser
+
+**Context:** Progress could only be shown as text (#3). The issue asked for a straight bar; a ring around a round panel, a gauge and segmented bars were wanted too. Elements so far have only a position and a size.
+
+**Decision:** One `bar` element with a shape: `line` (width, height) or `arc` (radius, thickness, start and end angle clockwise from the top), plus optional segments with a gap and an optional track colour for the unfilled part. Its value is a data key read as 0–1. The shape is one JSON object: `FrameElement.BarConfig` on the server (one column, like a display's `BusConfig`), the element's `bar` in the node config. Both shapes are drawn by our own code (`src/display/Bar.cpp`, mirrored in `ui/src/lib/bar.ts`): Adafruit GFX has no arcs and Arduino_GFX's use floats, and the preview has to match the panel. It works in whole numbers only: the value in thousandths, angles in whole degrees from a 91-entry sine table, a pixel's angle found by comparing cross products. A monochrome panel can't show two colours, so there the track is a one-pixel outline. Firmware draws an element type it doesn't know as text, so the firmware now sends the config contract it reads (`&contract=2`) and the server leaves bars out below that.
+
+**Consequences:** A new element type, a migration (`AddElementBarConfig`) and a new request parameter. An arc fills in whole degrees: 360 steps on a full ring, fewer on a short arc. Only 0–1 values fit; a temperature against its target needs a maximum, left for later. A display on firmware before 0.12.0 doesn't get bars at all, so a face that is only a bar shows blank there. New bar options go in the JSON object without another migration; firmware that doesn't know one ignores it. Future element types raise the contract number the same way.
+
+---

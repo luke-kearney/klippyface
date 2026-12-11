@@ -10,7 +10,7 @@ stable: true
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| GET | `/api/config/node?mac={mac}` | **Main endpoint ESP32 calls.** Returns per-node config JSON. |
+| GET | `/api/config/node?mac={mac}&contract={n}` | **Main endpoint ESP32 calls.** Returns per-node config JSON. `contract` is the newest config the firmware reads (1 when left out, as firmware before 0.12.0 does): element types added since are left out, because firmware draws a type it doesn't know as text. 2 adds `bar` |
 | GET | `/api/config/library` | Returns full library (for web UI preview/edit) |
 
 ## Printer Endpoints
@@ -266,6 +266,20 @@ with a `type` field:
 | `text` | Draws static text string. Color from `color` field. |
 | `sprite` | Draws a named sprite from `sprites` dict at `(x, y)`. |
 | `datavalue` | Resolves a data binding key from the relayed printer state, formats the value, and draws it centred on `(x, y)`. A value too long for its line scrolls through it, one character every 300 ms; on a round panel the line is the chord that fits inside the circle at that height. |
+| `bar` | Shows a data key's value, 0–1 (print progress), as a filled bar centred on `(x, y)`, in `color`. Its shape is the element's `bar` object, below. Only sent to firmware asking for contract 2 or later |
+
+A `bar` element's `bar` object (kept on the server as the element's `bar_config`, a JSON string):
+
+| Field | Meaning | Default |
+|-------|---------|---------|
+| `shape` | `"line"` for a straight bar, `"arc"` for part of a ring | `"line"` |
+| `w`, `h` | Straight: width and height in pixels. It fills along its longer side: left to right, or bottom to top when taller than wide | 60, 8 |
+| `radius`, `thickness` | Arc: outer radius, and how far in the ring goes | 30, 6 |
+| `start`, `end` | Arc: degrees clockwise from the top. It fills from `start`; 0 to 360 is a full ring, 225 to 135 a gauge open at the bottom | 0, 360 |
+| `segments`, `gap` | Split into this many segments (up to 60), with a gap between them in pixels, or degrees on an arc | 1, 0 |
+| `bg` | `#RRGGBB` colour of the unfilled part (the track). Left out: only the filled part is drawn. On a monochrome panel the track is a one-pixel outline instead | none |
+
+The value is rounded to thousandths and the fill to whole pixels, or whole degrees on an arc. A key that is missing or isn't a number draws an empty bar.
 
 Any element can also have `color_key`: a data key whose value is a `#RRGGBB` colour (e.g. `spool.color`). On a colour panel the element is drawn in that colour, and redrawn when it changes; `color` is used while the key has no colour, on monochrome panels, and by firmware without colour keys. The key is sent to the node like a bound data key. Left out of the config when unset.
 

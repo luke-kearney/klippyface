@@ -153,6 +153,7 @@ Stateless free function: `renderFrame(Frame, DisplayDriver, PrinterState)`
    - `text` → draw static string centred on (x, y) at GFX text size `size`
    - `sprite` → blit named bitmap with its top-left at (x, y); `size` > 1 draws each 1-bit pixel as a `size`×`size` block
    - `datavalue` → resolve the data key via `PrinterState::resolve()` (`.temperature`/`.target` → `210°C`, `.temps` → that heater's temperature and target as `210/220°C`, `…progress` 0–1 → `42.0%`, unknown → `--`), draw it centred on (x, y) at text size `size`
+   - `bar` → `renderBarElement()` (`Bar.cpp`): the key's 0–1 value as a filled straight bar or arc centred on (x, y), with an optional track (an outline on monochrome panels) and segments. Whole-number maths throughout (a sine table, no `atan2`), so the editor's `lib/bar.ts` draws the same pixels; drawn a row at a time as runs of `fillRect`, skipping rows outside the current band. The frame redraws when the bar's value changes by a thousandth
 
 Text goes through `toFontText()` (`FontText.cpp`) first: the 5×7 font has one glyph per byte in the CP437 layout (`cp437(true)` on the SH1106 so Adafruit GFX matches Arduino_GFX), so UTF-8 is converted to glyphs — ASCII as is, characters the font has (`°`, `±`, `µ`, `²`, arrows, common accented letters) to their glyph, anything else to `?`.
 
