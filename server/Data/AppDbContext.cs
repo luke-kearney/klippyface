@@ -31,6 +31,7 @@ public class KlippyfaceDbContext : DbContext
             entity.Ignore(e => e.ConfigError);
             entity.Ignore(e => e.ConfigBytes);
             entity.Ignore(e => e.ConfigWarning);
+            entity.Ignore(e => e.ConfigLimitBytes);
             entity.Ignore(e => e.FirmwareUpdateAvailable);
 
             entity.HasOne(e => e.Printer)

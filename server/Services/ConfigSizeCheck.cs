@@ -36,11 +36,21 @@ public static class ConfigSizeCheck
             return null;
         }
 
-        var psram = memory?.PsramTotal ?? AssumedPsram;
-        var room = Math.Max(0, psram - PsramReserved) / LoadFactor;
+        var room = Limit(board, memory);
         return configBytes > room
             ? new("warning", $"This display's faces come to {kb} KB, which may be more than its board's extra RAM can load (about {room / 1024} KB).")
             : null;
+    }
+
+    /// <summary>
+    /// About the largest config the board can load, in bytes: 64 KB without PSRAM,
+    /// otherwise what its extra RAM leaves once a config is loading three times over.
+    /// </summary>
+    public static long Limit(string board, NodeMemory? memory)
+    {
+        if (!HasPsram(board, memory)) return NoPsramLimit;
+        var psram = memory?.PsramTotal ?? AssumedPsram;
+        return Math.Max(0, psram - PsramReserved) / LoadFactor;
     }
 
     /// <summary>The heartbeat says so when there is one; otherwise go by the board: the ESP32-S3 boards all have it.</summary>

@@ -85,6 +85,7 @@ public static class NodesApi
             {
                 node.ConfigBytes = JsonSerializer.SerializeToUtf8Bytes(config, json.Value.SerializerOptions).Length;
                 node.ConfigWarning = ConfigSizeCheck.Check(node.ConfigBytes.Value, node.Board, node.Memory);
+                node.ConfigLimitBytes = ConfigSizeCheck.Limit(node.Board, node.Memory);
             }
             return Results.Ok(node);
         });

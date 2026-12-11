@@ -37,6 +37,8 @@ export interface Node {
   configError?: string | null
   /** Size of the config this node is sent, in bytes. Only on a single node (GET /api/nodes/{id}). */
   configBytes?: number | null
+  /** About the largest config its board can load, in bytes. Only on a single node. */
+  configLimitBytes?: number | null
   /** What is wrong with that size for its board, if anything. Only on a single node. */
   configWarning?: { level: 'error' | 'warning'; message: string } | null
   /** Free memory from the node's last heartbeat, in bytes; absent while offline. PSRAM is the extra RAM some boards have. */

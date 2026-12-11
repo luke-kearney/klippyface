@@ -14,15 +14,13 @@ import {
   ErrorState,
   Field,
   FirmwareUpdateBadge,
-  ChipTemp,
   configErrorText,
-  NodeMemory,
   Loading,
   Page,
   PageHeader,
   OnlineBadge,
-  relativeTime,
 } from '@/components/common'
+import { NodeHardware } from '@/components/NodeHardware'
 import { DisplayDialog, busSummary, parseBus } from '@/components/DisplayDialog'
 import { SetPlayer, profileById } from '@/components/DisplayPreview'
 import { keys, useApiMutation, useGroups, useNode, usePrinters, useSpriteBitmaps } from '@/hooks/queries'
@@ -60,28 +58,6 @@ export function NodeDetailPage() {
             <FirmwareUpdateBadge node={node} />
           </span>
         }
-        description={
-          <>
-            <code>{node.macAddress}</code> · seen {relativeTime(node.lastSeen)} · config v{node.lastConfigVersion}
-            {node.board && (
-              <>
-                {' '}· board <code>{node.board}</code>
-              </>
-            )}
-            {node.firmwareVersion && <> · fw {node.firmwareVersion}</>}
-            {(node.chipTemperature != null || node.chipTemperatureSupported === false) && (
-              <>
-                {' '}· <ChipTemp node={node} />
-              </>
-            )}
-            {node.configBytes != null && <> · faces {Math.max(1, Math.round(node.configBytes / 1024))} KB</>}
-            {node.memory && (
-              <>
-                {' '}· <NodeMemory node={node} />
-              </>
-            )}
-          </>
-        }
         actions={
           <ConfirmDelete
             title="Delete node?"
@@ -94,6 +70,8 @@ export function NodeDetailPage() {
           </ConfirmDelete>
         }
       />
+
+      <NodeHardware node={node} />
 
       {node.configError && (
         <div role="alert" className="mb-6 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">

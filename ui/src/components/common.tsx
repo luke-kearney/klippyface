@@ -158,25 +158,6 @@ export function relativeTime(iso: string | null | undefined): string {
  * A node's chip temperature for the Nodes pages: whole degrees like the firmware
  * shows it, "not supported" for chips without a usable sensor, nothing when unknown.
  */
-const memorySize = (bytes: number) => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`)
-
-/** A node's free memory: its own RAM, and the extra RAM (PSRAM) on boards that have it. */
-export function NodeMemory({ node }: { node: Pick<Node, 'memory'> }) {
-  const m = node.memory
-  if (!m) return null
-  const of = (total?: number | null) => (total ? ` of ${memorySize(total)}` : '')
-  return (
-    <span title="Free memory at the last heartbeat. Faces, long animations and images use the extra RAM on boards that have it; the board's own memory runs WiFi and everything else.">
-      memory {memorySize(m.heapFree)} free{of(m.heapTotal)}
-      {m.psramFree != null && (
-        <>
-          , extra RAM {memorySize(m.psramFree)} free{of(m.psramTotal)}
-        </>
-      )}
-    </span>
-  )
-}
-
 export function ChipTemp({ node }: { node: Pick<Node, 'chipTemperature' | 'chipTemperatureSupported'> }) {
   if (node.chipTemperature != null)
     return <span title="The board's chip, not the air around it">chip {Math.round(node.chipTemperature)}°C</span>

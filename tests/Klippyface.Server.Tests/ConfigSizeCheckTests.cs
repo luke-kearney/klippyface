@@ -37,6 +37,13 @@ public class ConfigSizeCheckTests
         Assert.Equal("warning", ConfigSizeCheck.Check(900_000, "esp32s3-ws-touch-lcd128", TwoMegabytes)!.Level);
     }
 
+    [Fact]
+    public void The_limit_is_64_kb_without_psram_and_a_third_of_the_spare_psram_with_it()
+    {
+        Assert.Equal(65_535, ConfigSizeCheck.Limit("esp32dev", NoPsram));
+        Assert.Equal((2_087_967 - 512 * 1024) / 3, ConfigSizeCheck.Limit("esp32s3-ws-touch-lcd128", TwoMegabytes));
+    }
+
     [Theory]
     [InlineData("esp32s3-ws-lcd169", true)]
     [InlineData("esp32dev", false)]

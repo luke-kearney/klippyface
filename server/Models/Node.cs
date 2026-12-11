@@ -65,6 +65,9 @@ public class Node
     /// <summary>Size in bytes of the config this node is sent. Only worked out for a single node's page.</summary>
     public int? ConfigBytes { get; set; }
 
+    /// <summary>About the largest config this node's board can load, in bytes; see <see cref="Services.ConfigSizeCheck.Limit"/>. Only on a single node's page.</summary>
+    public long? ConfigLimitBytes { get; set; }
+
     /// <summary>
     /// What is wrong with that size for this node's board, if anything; see
     /// <see cref="Services.ConfigSizeCheck"/>. Only worked out for a single node's page.
