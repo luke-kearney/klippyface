@@ -20,6 +20,7 @@ public static class SpritesApi
         {
             if (string.IsNullOrWhiteSpace(sprite.Id))
                 return Results.BadRequest("Sprite ID is required");
+            if (InvalidImage(sprite) is { } problem) return Results.BadRequest(problem);
 
             sprite.CreatedAt = DateTime.UtcNow;
             db.Sprites.Add(sprite);
@@ -33,16 +34,29 @@ public static class SpritesApi
             return sprite is null ? Results.NotFound() : Results.Ok(sprite);
         });
 
+        // An image's pixels as nodes keep them: RGB565, then the mask if it has one (see SpriteImage).
+        // Nodes fetch this when a face that draws the image comes up; ?v= is only there to defeat caches.
+        sprites.MapGet("/{id}/raw", async (KlippyfaceDbContext db, string id) =>
+        {
+            var sprite = await db.Sprites.AsNoTracking().FirstOrDefaultAsync(s => s.Id == id);
+            if (sprite is null || !SpriteImage.IsImage(sprite)) return Results.NotFound();
+            return SpriteImage.Decode(sprite) is { } data
+                ? Results.Bytes(data, "application/octet-stream")
+                : Results.Problem("The stored image doesn't match its size");
+        });
+
         sprites.MapPut("/{id}", async (KlippyfaceDbContext db, string id, Sprite input, NodePublisher publisher) =>
         {
             var sprite = await db.Sprites.FindAsync(id);
             if (sprite is null) return Results.NotFound();
+            if (InvalidImage(input) is { } problem) return Results.BadRequest(problem);
 
             sprite.Label = input.Label;
             sprite.Folder = input.Folder.Trim();
             sprite.Description = input.Description;
             sprite.Width = input.Width;
             sprite.Height = input.Height;
+            sprite.Format = input.Format ?? string.Empty;
             sprite.DataBase64 = input.DataBase64;
             await db.SaveChangesAsync();
             await publisher.MarkGroupsUsingSpritePendingAsync(id);
@@ -74,6 +88,7 @@ public static class SpritesApi
                 Description = sprite.Description,
                 Width = sprite.Width,
                 Height = sprite.Height,
+                Format = sprite.Format,
                 DataBase64 = sprite.DataBase64,
                 CreatedAt = sprite.CreatedAt,
             };
@@ -103,5 +118,15 @@ public static class SpritesApi
         });
 
         return app;
+    }
+
+    /// <summary>What is wrong with an image sprite's format or data; null for a good one, and for 1-bit sprites.</summary>
+    private static string? InvalidImage(Sprite sprite)
+    {
+        if (string.IsNullOrEmpty(sprite.Format)) return null;
+        if (!SpriteImage.IsImage(sprite)) return $"Unknown sprite format {sprite.Format}";
+        return SpriteImage.Decode(sprite) is null
+            ? $"An image needs {SpriteImage.MaxSide} pixels or fewer a side, and RGB565 data for exactly its size, with or without a mask"
+            : null;
     }
 }

@@ -17,8 +17,11 @@ public class ConfigExportService
     /// <summary>The first config contract with bar elements (see <see cref="ExportNodeConfigAsync"/>).</summary>
     public const int BarContract = 2;
 
+    /// <summary>The first contract where image sprites are a reference the node fetches, not 1-bit data.</summary>
+    public const int ImageContract = 3;
+
     /// <summary>The newest contract; what a caller that isn't firmware gets.</summary>
-    public const int LatestContract = BarContract;
+    public const int LatestContract = ImageContract;
 
     /// <param name="contract">
     /// The newest config the asking firmware reads, from its request. Elements added
@@ -141,12 +144,31 @@ public class ConfigExportService
         var spritesJson = new JsonObject();
         foreach (var sprite in sprites)
         {
-            spritesJson[sprite.Id] = new JsonObject
+            var spriteJson = new JsonObject
             {
                 ["width"] = sprite.Width,
                 ["height"] = sprite.Height,
-                ["data"] = sprite.DataBase64,
             };
+            if (SpriteImage.IsImage(sprite) && SpriteImage.Decode(sprite) is { } image)
+            {
+                if (contract >= ImageContract)
+                {
+                    // Only a reference: the node fetches the pixels when a face needs them
+                    spriteJson["format"] = SpriteImage.Format;
+                    spriteJson["bytes"] = image.Length;
+                    spriteJson["version"] = SpriteImage.Version(image);
+                }
+                else
+                {
+                    // Firmware that only knows 1-bit sprites gets the picture dithered down to one
+                    spriteJson["data"] = Convert.ToBase64String(SpriteImage.ToOneBit(image, sprite.Width, sprite.Height));
+                }
+            }
+            else
+            {
+                spriteJson["data"] = sprite.DataBase64;
+            }
+            spritesJson[sprite.Id] = spriteJson;
         }
 
         var displaysJson = new JsonArray();
@@ -285,12 +307,14 @@ public class ConfigExportService
         var spritesJson = new JsonObject();
         foreach (var sprite in sprites)
         {
-            spritesJson[sprite.Id] = new JsonObject
+            var spriteJson = new JsonObject
             {
                 ["width"] = sprite.Width,
                 ["height"] = sprite.Height,
                 ["data"] = sprite.DataBase64,
             };
+            if (sprite.Format != "") spriteJson["format"] = sprite.Format;
+            spritesJson[sprite.Id] = spriteJson;
         }
 
         return new JsonObject
