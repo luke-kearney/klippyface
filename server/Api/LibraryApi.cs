@@ -183,6 +183,16 @@ public static class LibraryApi
             return Results.Ok(set);
         });
 
+        // A copy of the set, frames and elements and all, straight after it in the same group.
+        // Displays showing the group pick among its sets, so the copy is one more they can show.
+        singleSet.MapPost("/{id}/duplicate", async (KlippyfaceDbContext db, string id, NodePublisher publisher) =>
+        {
+            var copy = await SetDuplicator.DuplicateAsync(db, id);
+            if (copy is null) return Results.NotFound();
+            await publisher.MarkGroupPendingAsync(copy.GroupId);
+            return Results.Created($"/api/groups/{copy.GroupId}/sets/{copy.Id}", copy);
+        });
+
         singleSet.MapDelete("/{id}", async (KlippyfaceDbContext db, string id, NodePublisher publisher) =>
         {
             var set = await db.Sets.FindAsync(id);

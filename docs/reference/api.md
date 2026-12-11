@@ -77,6 +77,7 @@ Writes to groups, sets, frames and elements are saved immediately but **do not**
 | GET | `/api/groups/{gid}/sets` | List sets in group |
 | POST | `/api/groups/{gid}/sets` | Create set |
 | PUT | `/api/sets/{sid}` | Update set |
+| POST | `/api/sets/{sid}/duplicate` | Copy the set with all its frames and elements, straight after it in the same group, named "… copy" (numbered when that is taken). Returns the new set |
 | DELETE | `/api/sets/{sid}` | Delete set + frames |
 | GET | `/api/sets/{sid}/frames` | List frames |
 | POST | `/api/sets/{sid}/frames` | Create frame (with optional elements) |

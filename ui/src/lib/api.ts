@@ -144,6 +144,8 @@ export const api = {
   // Sets
   createSet: (groupId: string, d: SetInput) => post<Set>(`/api/groups/${groupId}/sets`, d),
   updateSet: (id: string, d: SetInput) => put<Set>(`/api/sets/${id}`, d),
+  /** A copy with all its frames, straight after it in the same group. */
+  duplicateSet: (id: string) => post<Set>(`/api/sets/${id}/duplicate`, {}),
   deleteSet: (id: string) => del(`/api/sets/${id}`),
   reorderFrames: (setId: string, frameIds: string[]) => put<Frame[]>(`/api/sets/${setId}/frames/reorder`, frameIds),
 

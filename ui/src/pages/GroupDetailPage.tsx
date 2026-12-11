@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Check, Cloud, Film, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Cloud, Copy, Film, Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -223,6 +223,7 @@ export function GroupDetailPage() {
                 >
                   <ArrowRight />
                 </Button>
+                <DuplicateSetButton groupId={group.id} set={s} />
                 <DeleteSetButton groupId={group.id} set={s} />
               </div>
             </div>
@@ -258,6 +259,25 @@ function GroupTitle({ label: saved, onSave }: { label: string; onSave: (label: s
         </Button>
       )}
     </form>
+  )
+}
+
+function DuplicateSetButton({ groupId, set }: { groupId: string; set: Set }) {
+  const duplicate = useApiMutation(() => api.duplicateSet(set.id), {
+    invalidate: [keys.group(groupId), keys.groups],
+    onSuccess: (copy) => toast.success(`“${copy.label}” added`, { description: 'A copy with all its frames, next to the original.' }),
+  })
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      aria-label="Duplicate set"
+      title="Duplicate this set and its frames"
+      disabled={duplicate.isPending}
+      onClick={() => duplicate.mutate(undefined)}
+    >
+      <Copy />
+    </Button>
   )
 }
 
