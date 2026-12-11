@@ -6,18 +6,20 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 
+#include <new>
+
 static const char* TAG = "CONFIG";
 
 // The newest config this firmware reads, sent with the request so the server
 // leaves out what it wouldn't understand. 2: bar elements
 static const uint8_t CONFIG_CONTRACT = 2;
 
-String ConfigFetcher::fetchConfig(const String& host, uint16_t port,
-                                   bool useTls, bool tlsVerify,
-                                   const String& mac) {
+char* ConfigFetcher::fetchConfig(const String& host, uint16_t port,
+                                  bool useTls, bool tlsVerify,
+                                  const String& mac) {
     if (!WiFi.isConnected()) {
         Serial.printf("[%s] WiFi not connected — skipping fetch\n", TAG);
-        return "";
+        return nullptr;
     }
 
     String scheme = useTls ? "https" : "http";
@@ -49,7 +51,7 @@ String ConfigFetcher::fetchConfig(const String& host, uint16_t port,
     if (!begun) {
         Serial.printf("[%s] Bad config URL\n", TAG);
         ConfigHealth::fail("fetch: bad address");
-        return "";
+        return nullptr;
     }
 
     char reason[ConfigHealth::REASON_LEN];
@@ -59,7 +61,7 @@ String ConfigFetcher::fetchConfig(const String& host, uint16_t port,
         snprintf(reason, sizeof(reason), "fetch: %s", http.errorToString(httpCode).c_str());
         ConfigHealth::fail(reason);
         http.end();
-        return "";
+        return nullptr;
     }
 
     if (httpCode != 200) {
@@ -67,20 +69,64 @@ String ConfigFetcher::fetchConfig(const String& host, uint16_t port,
         snprintf(reason, sizeof(reason), "fetch: HTTP %d", httpCode);
         ConfigHealth::fail(reason);
         http.end();
-        return "";
+        return nullptr;
     }
 
+    // Told the length, the body is read straight into the one buffer the parser
+    // will use. Going through a String and copying it out needs two blocks that
+    // size at once, and a board without PSRAM that already holds a config doesn't
+    // have a second: every reload failed there.
     int size = http.getSize();
+    if (size > 0) {
+        char* json = new (std::nothrow) char[(size_t)size + 1];
+        if (!json) {
+            Serial.printf("[%s] No memory for %d byte config\n", TAG, size);
+            snprintf(reason, sizeof(reason), "too large: %d bytes", size);
+            ConfigHealth::fail(reason);
+            http.end();
+            return nullptr;
+        }
+        WiFiClient* stream = http.getStreamPtr();
+        int got = 0;
+        uint32_t lastData = millis();
+        while (got < size) {
+            int available = stream->available();
+            if (available > 0) {
+                got += stream->readBytes(json + got, min(available, size - got));
+                lastData = millis();
+            } else if (!http.connected() || millis() - lastData > (uint32_t)HTTP_TIMEOUT_MS) {
+                break;
+            } else {
+                vTaskDelay(pdMS_TO_TICKS(2));
+            }
+        }
+        http.end();
+        if (got != size) {
+            Serial.printf("[%s] Connection ended at %d of %d bytes\n", TAG, got, size);
+            ConfigHealth::fail("fetch: connection lost");
+            delete[] json;
+            return nullptr;
+        }
+        json[size] = '\0';
+        Serial.printf("[%s] HTTP 200 (%d bytes)\n", TAG, size);
+        return json;
+    }
+
+    // A server from before 0.12.0 doesn't say how long the config is
     String body = http.getString();
     Serial.printf("[%s] HTTP 200 (%u bytes)\n", TAG, (unsigned)body.length());
     http.end();
-    // An empty body for a config with a length: there was no room for it. A board
-    // without PSRAM can't hold a string over 64 KB at all.
-    if (body.length() == 0 && size > 0) {
-        snprintf(reason, sizeof(reason), "too large: %d bytes", size);
-        ConfigHealth::fail(reason);
-    } else if (body.length() == 0) {
+    if (body.length() == 0) {
         ConfigHealth::fail("fetch: empty reply");
+        return nullptr;
     }
-    return body;
+    char* json = new (std::nothrow) char[body.length() + 1];
+    if (!json) {
+        Serial.printf("[%s] No memory for %u byte config\n", TAG, (unsigned)body.length());
+        snprintf(reason, sizeof(reason), "too large: %u bytes", (unsigned)body.length());
+        ConfigHealth::fail(reason);
+        return nullptr;
+    }
+    memcpy(json, body.c_str(), body.length() + 1);
+    return json;
 }

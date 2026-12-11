@@ -292,23 +292,12 @@ void ServerClient::fetchAndQueueConfig() {
     bool svTlsVerify = Settings::getServerTlsVerify();
 
     // The server this socket is on, which may be a discovered one rather than the saved address
-    String json = fetcher.fetchConfig(_host, _port, _useTls, svTlsVerify, mac);
+    char* jsonBuf = fetcher.fetchConfig(_host, _port, _useTls, svTlsVerify, mac);
 
-    if (json.length() == 0) {
+    if (!jsonBuf) {
         Serial.printf("[%s] Config fetch failed\n", TAG);
         return;
     }
-
-    char* jsonBuf = new (std::nothrow) char[json.length() + 1];
-    if (!jsonBuf) {
-        Serial.printf("[%s] No memory for %u byte config\n", TAG, (unsigned)json.length());
-        char reason[ConfigHealth::REASON_LEN];
-        snprintf(reason, sizeof(reason), "too large: %u bytes", (unsigned)json.length());
-        ConfigHealth::fail(reason);
-        return;
-    }
-    memcpy(jsonBuf, json.c_str(), json.length() + 1);
-    json = String();  // free the fetch copy before queueing
 
     // The newest config wins: evict anything older still waiting.
     while (xQueueSend(_configQueue, &jsonBuf, 0) != pdTRUE) {
