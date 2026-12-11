@@ -122,6 +122,9 @@ static void renderSpriteElement(const FrameElement& element, DisplayDriver& disp
     }
 
     const Sprite& sprite = it->second;
+    // A sprite whose bitmap didn't decode has nothing to draw, and drawing it
+    // anyway dereferenced a null pointer
+    if (sprite.byteSize() == 0) return;
     uint32_t color = elementColor(element, state, display);
     if (!display.rowsVisible(element.y, sprite.height * element.size)) return;
     size_t stride = (sprite.width + 7) / 8;
