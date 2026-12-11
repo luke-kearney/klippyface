@@ -4,8 +4,10 @@
 export interface Bitmap {
   width: number
   height: number
-  /** One byte per pixel, 0 or 1, row-major. */
+  /** One byte per pixel, 0 or 1, row-major. For an image: 1 where a pixel is drawn, 0 where it's see-through. */
   pixels: Uint8Array
+  /** Only on images (lib/image.ts): each pixel's colour as the panel shows it, three bytes a pixel. */
+  rgb?: Uint8Array
 }
 
 export const stride = (w: number) => Math.ceil(w / 8)

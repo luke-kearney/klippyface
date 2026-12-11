@@ -62,7 +62,7 @@ export type AssignmentInput = Pick<Assignment, 'defaultGroup' | 'triggersJson'> 
 export type SetInput = Pick<Set, 'label' | 'description' | 'loopCount' | 'frameTime' | 'sortOrder'>
 export type FrameInput = Pick<Frame, 'durationMs' | 'bgColor' | 'sortOrder'>
 export type ElementInput = Omit<FrameElement, 'id' | 'frameId'>
-export type SpriteInput = Pick<Sprite, 'id' | 'label' | 'folder' | 'description' | 'width' | 'height' | 'dataBase64'>
+export type SpriteInput = Pick<Sprite, 'id' | 'label' | 'folder' | 'description' | 'width' | 'height' | 'dataBase64'> & Pick<Partial<Sprite>, 'format'>
 export type PresetInput = Pick<Preset, 'id' | 'label' | 'conditionsJson' | 'overridesJson'>
 
 export type MoonrakerState = 'NotConfigured' | 'Connecting' | 'KlippyNotReady' | 'Ready' | 'KlippyShutdown' | 'Disconnected'

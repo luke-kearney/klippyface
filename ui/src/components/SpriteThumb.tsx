@@ -22,8 +22,15 @@ export function SpriteThumb({
     const ctx = c.getContext('2d')!
     ctx.clearRect(0, 0, c.width, c.height)
     ctx.fillStyle = color
-    for (let y = 0; y < bitmap.height; y++)
-      for (let x = 0; x < bitmap.width; x++) if (bitmap.pixels[y * bitmap.width + x]) ctx.fillRect(x, y, 1, 1)
+    for (let y = 0; y < bitmap.height; y++) {
+      for (let x = 0; x < bitmap.width; x++) {
+        const i = y * bitmap.width + x
+        if (!bitmap.pixels[i]) continue
+        // An image has its own colours
+        if (bitmap.rgb) ctx.fillStyle = `rgb(${bitmap.rgb[i * 3]} ${bitmap.rgb[i * 3 + 1]} ${bitmap.rgb[i * 3 + 2]})`
+        ctx.fillRect(x, y, 1, 1)
+      }
+    }
   }, [bitmap, color])
   if (!bitmap) return null
   if (emptyLabel !== undefined && !bitmap.pixels.some(Boolean))

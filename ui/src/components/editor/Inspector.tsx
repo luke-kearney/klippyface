@@ -11,6 +11,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Field } from '@/components/common'
 import { useDataKeys } from '@/hooks/queries'
 import { parseBar, stringifyBar, type BarConfig } from '@/lib/bar'
+import { isImage } from '@/lib/image'
 import { COMMON_DATA_KEYS, isMono, sampleValue } from '@/lib/render'
 import { groupByFolder } from '@/lib/sprite'
 import type { DataKey, Frame, FrameElement, Set, Sprite } from '@/lib/types'
@@ -283,11 +284,12 @@ export function ElementInspector({
   onDelete: () => void
 }) {
   const meta = TYPE_META[element.type] ?? TYPE_META.text
+  const imageElement = element.type === 'sprite' && spriteList.some((s) => s.id === element.value && isImage(s))
   return (
     <div className="grid gap-4">
       <div className="flex items-center justify-between">
         <Badge variant="secondary" className="gap-1">
-          <meta.icon className="size-3" /> {meta.label}
+          <meta.icon className="size-3" /> {imageElement ? 'Image' : meta.label}
         </Badge>
         <div className="flex">
           <Button variant="ghost" size="icon" onClick={() => onMove(1)} disabled={index === count - 1} aria-label="Bring forward">
@@ -311,7 +313,7 @@ export function ElementInspector({
         </Field>
       )}
       {element.type === 'sprite' && (
-        <Field label="Sprite">
+        <Field label={imageElement ? 'Image' : 'Sprite'}>
           <Select value={element.value} onValueChange={(v) => onChange({ value: v })}>
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Choose sprite" />
@@ -341,7 +343,7 @@ export function ElementInspector({
       {element.type !== 'bar' && (
         <Field
           label="Size"
-          hint={element.type === 'sprite' ? 'Each sprite pixel drawn as a size×size block.' : `Font scale: ${6 * (element.size || 1)}×${8 * (element.size || 1)}px per character.`}
+          hint={element.type === 'sprite' ? 'Each pixel drawn as a size×size block.' : `Font scale: ${6 * (element.size || 1)}×${8 * (element.size || 1)}px per character.`}
         >
           <ToggleGroup
             type="single"
@@ -368,7 +370,13 @@ export function ElementInspector({
           <NumberInput value={element.y} onChange={(y) => onChange({ y })} />
         </Field>
       </div>
-      <ElementColorField element={element} onChange={onChange} mono={isMono(driverType)} />
+      {imageElement ? (
+        <p className="text-xs text-muted-foreground">
+          An image keeps its own colours{isMono(driverType) ? '; on this monochrome panel it is dithered to black and white' : ''}.
+        </p>
+      ) : (
+        <ElementColorField element={element} onChange={onChange} mono={isMono(driverType)} />
+      )}
       <p className="text-xs text-muted-foreground">
         Drag on the canvas, or use arrow keys to nudge (Shift = 8px). Delete removes, Ctrl+D duplicates.
       </p>

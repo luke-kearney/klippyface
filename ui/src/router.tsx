@@ -4,6 +4,7 @@ import { NodesPage } from '@/pages/NodesPage'
 import { NodeDetailPage } from '@/pages/NodeDetailPage'
 import { GroupsPage } from '@/pages/GroupsPage'
 import { GroupDetailPage } from '@/pages/GroupDetailPage'
+import { ImagesPage } from '@/pages/ImagesPage'
 import { SetEditorPage } from '@/pages/SetEditorPage'
 import { SpritesPage } from '@/pages/SpritesPage'
 import { SpriteEditorPage } from '@/pages/SpriteEditorPage'
@@ -22,6 +23,7 @@ export const router = createHashRouter([
       { path: 'groups/:groupId', element: <GroupDetailPage /> },
       { path: 'groups/:groupId/sets/:setId', element: <SetEditorPage /> },
       { path: 'sprites', element: <SpritesPage /> },
+      { path: 'images', element: <ImagesPage /> },
       { path: 'sprites/:spriteId', element: <SpriteEditorPage /> },
       { path: 'presets', element: <PresetsPage /> },
       { path: 'printers', element: <PrintersPage /> },

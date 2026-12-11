@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import { toast } from 'sonner'
 import { api, uniqueId, type SpriteInput } from '@/lib/api'
 import { decodeSprite, type Bitmap } from '@/lib/sprite'
+import { decodeImage, isImage } from '@/lib/image'
 import type { Sprite } from '@/lib/types'
 
 export const keys = {
@@ -53,7 +54,13 @@ export const usePrinterState = (id: string, enabled: boolean) =>
 export function useSpriteBitmaps(): Map<string, Bitmap> {
   const { data } = useSprites()
   return useMemo(
-    () => new Map((data ?? []).map((s) => [s.id, decodeSprite(s.dataBase64, s.width, s.height)])),
+    () =>
+      new Map(
+        (data ?? []).map((s) => [
+          s.id,
+          isImage(s) ? decodeImage(s.dataBase64, s.width, s.height) : decodeSprite(s.dataBase64, s.width, s.height),
+        ]),
+      ),
     [data],
   )
 }
@@ -93,6 +100,7 @@ export function useDuplicateSprite(onDone?: (s: Sprite) => void) {
         description: src.description,
         width: src.width,
         height: src.height,
+        format: src.format,
         dataBase64: src.dataBase64,
       })
     },

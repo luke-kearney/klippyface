@@ -20,6 +20,7 @@ import { MoveToFolderDialog } from '@/components/MoveToFolderDialog'
 import { SpriteThumb } from '@/components/SpriteThumb'
 import { keys, useApiMutation, useDuplicateSprite, useSpriteBitmaps, useSprites } from '@/hooks/queries'
 import { api, sanitizeId, slugify } from '@/lib/api'
+import { isImage } from '@/lib/image'
 import { groupByFolder, type Bitmap } from '@/lib/sprite'
 import type { Sprite } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -36,7 +37,9 @@ function loadCollapsed(): string[] {
 }
 
 export function SpritesPage() {
-  const { data: sprites, isLoading, error } = useSprites()
+  const { data: all, isLoading, error } = useSprites()
+  // Images have a page of their own
+  const sprites = useMemo(() => all?.filter((s) => !isImage(s)), [all])
   const bitmaps = useSpriteBitmaps()
   const duplicate = useDuplicateSprite()
   const [query, setQuery] = useState('')
@@ -103,7 +106,7 @@ export function SpritesPage() {
       <PageHeader
         title="Sprites"
         description="1-bit pixel art you can place on frames. Drag sprites between folders to organise them."
-        actions={<NewSpriteDialog existing={new Set(sprites?.map((s) => s.id))} folders={folders} />}
+        actions={<NewSpriteDialog existing={new Set(all?.map((s) => s.id))} folders={folders} />}
       />
       {error && <ErrorState error={error} />}
       {isLoading && <Loading />}

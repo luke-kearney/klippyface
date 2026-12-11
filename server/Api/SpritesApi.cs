@@ -49,6 +49,8 @@ public static class SpritesApi
         {
             var sprite = await db.Sprites.FindAsync(id);
             if (sprite is null) return Results.NotFound();
+            // A sprite stays what it was created as: a new picture replaces an image's pixels, not its kind
+            input.Format = sprite.Format;
             if (InvalidImage(input) is { } problem) return Results.BadRequest(problem);
 
             sprite.Label = input.Label;
@@ -56,7 +58,6 @@ public static class SpritesApi
             sprite.Description = input.Description;
             sprite.Width = input.Width;
             sprite.Height = input.Height;
-            sprite.Format = input.Format ?? string.Empty;
             sprite.DataBase64 = input.DataBase64;
             await db.SaveChangesAsync();
             await publisher.MarkGroupsUsingSpritePendingAsync(id);

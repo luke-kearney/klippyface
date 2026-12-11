@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useBlocker } from 'react-router'
+import { Link, useNavigate, useParams, useBlocker, Navigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   ArrowDown,
@@ -67,6 +67,7 @@ import { RenameIdDialog } from '@/components/RenameIdDialog'
 import { SpriteThumb } from '@/components/SpriteThumb'
 import { keys, useApiMutation, useDuplicateSprite, useSprites } from '@/hooks/queries'
 import { api } from '@/lib/api'
+import { isImage } from '@/lib/image'
 import { bitmapFromImage, decodeSprite, encodeSprite, groupByFolder, resizeBitmap, type Bitmap } from '@/lib/sprite'
 import type { Sprite } from '@/lib/types'
 
@@ -105,7 +106,9 @@ export function SpriteEditorPage() {
         <ErrorState error={error ?? new Error('Sprite not found')} />
       </div>
     )
-  return <SpriteEditor key={sprite.id} sprite={sprite} sprites={sprites!} />
+  // An image is edited on the Images page: the pixel editor is 1-bit
+  if (isImage(sprite)) return <Navigate to="/images" replace />
+  return <SpriteEditor key={sprite.id} sprite={sprite} sprites={sprites!.filter((s) => !isImage(s))} />
 }
 
 function SpriteEditor({ sprite, sprites }: { sprite: Sprite; sprites: Sprite[] }) {

@@ -3,6 +3,7 @@
 
 import { barGeometry, drawBar, parseBar } from './bar'
 import { FONT_5X7 } from './font5x7'
+import { litOnMono } from './image'
 import type { Bitmap } from './sprite'
 import type { DataKey, FrameElement } from './types'
 
@@ -219,6 +220,19 @@ export function renderFrame(
     } else if (el.type === 'sprite') {
       const s = sprites.get(el.value)
       if (!s) continue
+      if (s.rgb) {
+        // An image keeps its own colours; a monochrome panel gets it dithered (Renderer.cpp)
+        for (let y = 0; y < s.height; y++) {
+          for (let x = 0; x < s.width; x++) {
+            const i = y * s.width + x
+            if (!s.pixels[i]) continue
+            const [r, g, b] = [s.rgb[i * 3], s.rgb[i * 3 + 1], s.rgb[i * 3 + 2]]
+            if (!mono) fillBlock(c, el.x + x * k, el.y + y * k, k, [r, g, b])
+            else if (litOnMono(r, g, b, x, y)) fillBlock(c, el.x + x * k, el.y + y * k, k, MONO_ON)
+          }
+        }
+        continue
+      }
       for (let y = 0; y < s.height; y++)
         for (let x = 0; x < s.width; x++) if (s.pixels[y * s.width + x]) fillBlock(c, el.x + x * k, el.y + y * k, k, rgb)
     } else {

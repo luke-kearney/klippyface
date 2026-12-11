@@ -11,6 +11,7 @@ import { SpriteThumb } from '@/components/SpriteThumb'
 import { useDataKeys } from '@/hooks/queries'
 import { useStoredState } from '@/hooks/useStoredState'
 import { BAR_DEFAULTS, stringifyBar } from '@/lib/bar'
+import { isImage } from '@/lib/image'
 import { COMMON_DATA_KEYS } from '@/lib/render'
 import { groupByFolder, type Bitmap } from '@/lib/sprite'
 import type { FrameElement, Sprite } from '@/lib/types'
@@ -164,12 +165,36 @@ export function Toolbox({
             }
           >
             <SpritePalette
-              spriteList={spriteList}
+              spriteList={spriteList.filter((s) => !isImage(s))}
               sprites={sprites}
               onAddSprite={onAddSprite}
               disabled={disabled}
               isClosed={(folder) => isClosed(`folder:${folder}`)}
               onToggle={(folder) => toggle(`folder:${folder}`)}
+              empty={{ to: '/sprites', text: 'Draw a sprite first' }}
+              noun="sprites"
+            />
+          </Section>
+
+          <Section
+            title="Images"
+            open={!isClosed('images')}
+            onToggle={() => toggle('images')}
+            action={
+              <Link to="/images" className="text-xs text-muted-foreground hover:text-foreground">
+                Manage
+              </Link>
+            }
+          >
+            <SpritePalette
+              spriteList={spriteList.filter(isImage)}
+              sprites={sprites}
+              onAddSprite={onAddSprite}
+              disabled={disabled}
+              isClosed={(folder) => isClosed(`imagefolder:${folder}`)}
+              onToggle={(folder) => toggle(`imagefolder:${folder}`)}
+              empty={{ to: '/images', text: 'Import a picture first' }}
+              noun="images"
             />
           </Section>
         </div>
@@ -315,7 +340,7 @@ function LayerList({
   )
 }
 
-/** Sprites by folder, to click or drag onto the canvas; folders fold away and a filter narrows them. */
+/** Sprites or images by folder, to click or drag onto the canvas; folders fold away and a filter narrows them. */
 function SpritePalette({
   spriteList,
   sprites,
@@ -323,9 +348,15 @@ function SpritePalette({
   disabled,
   isClosed,
   onToggle,
+  empty,
+  noun,
 }: Pick<Props, 'spriteList' | 'sprites' | 'onAddSprite' | 'disabled'> & {
   isClosed: (folder: string) => boolean
   onToggle: (folder: string) => void
+  /** Where to send someone with nothing to pick from. */
+  empty: { to: string; text: string }
+  /** "sprites" or "images", for the filter box. */
+  noun: string
 }) {
   const [filter, setFilter] = useState('')
   const query = filter.trim().toLowerCase()
@@ -337,9 +368,9 @@ function SpritePalette({
 
   if (spriteList.length === 0)
     return (
-      <Link to="/sprites" className="rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground">
+      <Link to={empty.to} className="rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground">
         <Plus className="mx-auto mb-1 size-4" />
-        Draw a sprite first
+        {empty.text}
       </Link>
     )
 
@@ -350,12 +381,12 @@ function SpritePalette({
         <Input
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
-          placeholder="Filter sprites"
-          aria-label="Filter sprites"
+          placeholder={`Filter ${noun}`}
+          aria-label={`Filter ${noun}`}
           className="h-8 pl-7 text-xs"
         />
       </div>
-      {shown.length === 0 && <span className="text-xs text-muted-foreground">No sprite matches “{filter.trim()}”</span>}
+      {shown.length === 0 && <span className="text-xs text-muted-foreground">Nothing matches “{filter.trim()}”</span>}
       {folders.map(([folder, list]) => {
         // A filter shows every match, folded or not
         const open = !!query || !named || !isClosed(folder)

@@ -165,6 +165,8 @@ export interface Sprite {
   description: string
   width: number
   height: number
+  /** '' for a 1-bit sprite; 'rgb565' for an image (lib/image.ts). Set when created, never changed. */
+  format?: string
   dataBase64: string
   createdAt: string
 }

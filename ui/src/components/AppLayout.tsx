@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router'
-import { ArrowUpCircle, Cpu, Image, Layers, Moon, Printer } from 'lucide-react'
+import { ArrowUpCircle, Cpu, Image, Images, Layers, Moon, Printer } from 'lucide-react'
 import { useNodes, useServerVersion } from '@/hooks/queries'
 import { cn } from '@/lib/utils'
 import { StatusDot } from '@/components/common'
@@ -12,6 +12,7 @@ const NAV = [
   { section: 'Library' },
   { to: '/groups', label: 'Groups', icon: Layers },
   { to: '/sprites', label: 'Sprites', icon: Image },
+  { to: '/images', label: 'Images', icon: Images },
   { section: 'Behaviour' },
   { to: '/presets', label: 'Presets', icon: Moon },
 ] as const
