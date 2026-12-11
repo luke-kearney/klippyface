@@ -271,7 +271,7 @@ Any element can also have `color_key`: a data key whose value is a `#RRGGBB` col
 
 ### Data Binding Keys
 
-A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any object the server subscribes to: `print_stats`, `virtual_sdcard`, `display_status`, `toolhead`, `idle_timeout`, `webhooks`, `heater_bed`, `extruder*`. The node formats by the key's ending: `.temperature`/`.target` → `°C`, ending in `progress` (0–1) → `%`, otherwise the number or text as is. A key the printer doesn't have shows `--`.
+A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any object the server subscribes to: `print_stats`, `virtual_sdcard`, `display_status`, `toolhead`, `idle_timeout`, `webhooks`, `heater_bed`, `extruder*`. The node formats by the key's ending: `.temperature`/`.target` → `°C`, ending in `progress` (0–1) → `%`, otherwise the number or text as is. A key ending `.temps` isn't sent: the node joins that heater's `.temperature` and `.target` itself, and the server sends it those two. A key the printer doesn't have shows `--`.
 
 | Key | Source | Example output |
 |-----|--------|----------------|
@@ -283,6 +283,7 @@ A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any obj
 | `extruder.target`, `extruderN.target` | A specific tool's nozzle target | `"220°C"` |
 | `heater_bed.temperature` | Bed temp | `"60°C"` |
 | `heater_bed.target` | Bed target | `"65°C"` |
+| `klippyface.nozzle.temps`, `extruder.temps`, `extruderN.temps`, `heater_bed.temps` | Node-side: that heater's temperature and target in one. The target is left out while the heater is off (target 0), and reads `--` when the server hasn't sent one. Firmware before 0.11.0 shows `--` | `"210/220°C"`, `"25°C"`, `"210/--°C"` |
 | `klippyface.state` | The printer state the server works out (see [Printer States](#printer-states)); drives `state:*` triggers | `"heating"` |
 | `klippyface.active` | `true` while the state is printing, paused, heating, busy or error; nodes don't sleep their screens then | `true` |
 | `spool.name` | The active Spoolman spool's filament name (falls back to its material). Filament keys come from Moonraker's `[spoolman]` integration and are gone when no spool is active | `"Galaxy Black"` |

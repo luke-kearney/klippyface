@@ -593,3 +593,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** Updating from the browser keeps a board's settings; erase on a first install still gives a clean board. `boot_app0` is still written on every install, which points the board back at the first app slot: that has to stay once OTA updates use the second slot (#69). The layout is assumed to be the same in every partition table in use; a table that moves NVS or the app needs the script changed, and the checks fail the build until then. The parts were checked byte for byte against the 0.10.0 release images for all five boards. Update detection needs firmware with Improv (0.8.0 or later); older boards get Install and keep their settings by leaving erase unticked. An update was verified on a Touch 1.28 (0.9.0 build to 0.10.0) and on a classic ESP32 DevKit, whose bootloader offset differs (0.8.0 build to 0.10.0): both were offered Update and came back on WiFi with their names. Not verified on hardware: a first install with erase, and the C3 through the flasher at all.
 
 ---
+
+## 2026-12-11: Temperature and target in one value is a data key, not an element option
+
+**Context:** Showing a heater's actual and target temperature meant two data values side by side, which drift apart as the digits change (#4). The issue left the shape open: an option on the data value, or a new element type.
+
+**Decision:** A key ending `.temps` (`klippyface.nozzle.temps`, `extruder.temps`, `extruderN.temps`, `heater_bed.temps`) is resolved by the firmware from that heater's `.temperature` and `.target`: `210/220°C`. The target is left out while the heater is off (target 0), so an idle printer reads `25°C`, and reads `--` when it's missing. The server never has a value for the key; `DataKeyCatalog` offers it in the editor and `NodeStateRelay` sends the two keys behind it. The format already follows the key's ending (`.temperature`, `_weight`, `progress`), and the node already has keys it fills in itself (`moonraker.connected`, `node.chip.temperature`), so this needs no new element field, no database migration and nothing in the inspector.
+
+**Consequences:** The `.temps` ending is part of the contract from here on. Firmware before 0.11.0 shows `--` for these keys and is otherwise unaffected. The text gets shorter when the heater turns off, so the value's width still changes then; it stays centred on its X/Y. There is no per-element choice of separator or of always showing the target: that would be the element option this avoids.
+
+---
