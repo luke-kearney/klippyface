@@ -6,6 +6,7 @@
 #include "wifi/WifiManager.h"
 #include "display/DisplayManager.h"
 #include "display/NodeStatus.h"
+#include "comms/ImageStore.h"
 #include "comms/ServerClient.h"
 #include "comms/ServerDiscovery.h"
 #include "engine/ConfigDeserializer.h"
@@ -361,6 +362,7 @@ void setup() {
     // The display runs from the start, setup included: boards with a built-in
     // panel show what they're doing before there is any config
     configQueue = xQueueCreate(2, sizeof(char*));
+    imageStore().begin();
     displayManager.begin();
     xTaskCreatePinnedToCore(
         displayTask, "displayTask", 8192, nullptr, 10, &displayTaskHandle, portNUM_PROCESSORS - 1);

@@ -1,4 +1,5 @@
 #include "display/Renderer.h"
+#include "comms/ImageStore.h"
 #include "display/Bar.h"
 #include "display/FontText.h"
 
@@ -105,6 +106,58 @@ bool frameScrolls(const Frame& frame, const DisplayDriver& display, const Printe
     return false;
 }
 
+// 4x4 ordered dither for images on monochrome panels; the server and the web
+// editor use the same table (SpriteImage.cs, ui/src/lib/sprite.ts)
+static const uint8_t BAYER[4][4] = {
+    {0, 8, 2, 10},
+    {12, 4, 14, 6},
+    {3, 11, 1, 9},
+    {15, 7, 13, 5},
+};
+
+// An image sprite: 16-bit colour pixels, skipping the see-through ones. A
+// monochrome panel gets it dithered. Nothing is drawn until the image has
+// been fetched; the frame redraws when it arrives.
+static void renderImageSprite(const FrameElement& element, const Sprite& sprite, DisplayDriver& display) {
+    int16_t scale = element.size;
+    if (!display.rowsVisible(element.y, sprite.height * scale)) return;
+
+    const uint8_t* data = imageStore().acquire(element.value, sprite.imageVersion, sprite.imageBytes);
+    if (!data) return;
+
+    size_t pixelBytes = (size_t)sprite.width * sprite.height * 2;
+    size_t stride = (sprite.width + 7) / 8;
+    const uint8_t* mask = sprite.imageBytes > pixelBytes ? data + pixelBytes : nullptr;
+    bool color = display.isColor();
+
+    for (int16_t py = 0; py < sprite.height; py++) {
+        int16_t y = element.y + py * scale;
+        if (y + scale <= 0 || y >= display.height() || !display.rowsVisible(y, scale)) continue;
+        for (int16_t px = 0; px < sprite.width; px++) {
+            if (mask && !(mask[py * stride + px / 8] & (0x80 >> (px % 8)))) continue;
+            int16_t x = element.x + px * scale;
+            if (x + scale <= 0 || x >= display.width()) continue;
+
+            const uint8_t* p = data + ((size_t)py * sprite.width + px) * 2;
+            uint16_t pixel = p[0] | (p[1] << 8);
+            uint32_t r = (((pixel >> 11) & 0x1F) * 527 + 23) >> 6;
+            uint32_t g = (((pixel >> 5) & 0x3F) * 259 + 33) >> 6;
+            uint32_t b = ((pixel & 0x1F) * 527 + 23) >> 6;
+            uint32_t rgb;
+            if (color) {
+                rgb = (r << 16) | (g << 8) | b;
+            } else {
+                uint32_t luminance = (r * 77 + g * 150 + b * 29) >> 8;
+                if (luminance <= (uint32_t)BAYER[py & 3][px & 3] * 16 + 8) continue;
+                rgb = 0xFFFFFF;
+            }
+            if (scale == 1) display.drawPixel(x, y, rgb);
+            else display.fillRect(x, y, scale, scale, rgb);
+        }
+    }
+    imageStore().release();
+}
+
 static void renderSpriteElement(const FrameElement& element, DisplayDriver& display,
                                  const std::map<String, Sprite>* sprites,
                                  const PrinterState* state) {
@@ -122,6 +175,10 @@ static void renderSpriteElement(const FrameElement& element, DisplayDriver& disp
     }
 
     const Sprite& sprite = it->second;
+    if (sprite.image) {
+        renderImageSprite(element, sprite, display);
+        return;
+    }
     uint32_t color = elementColor(element, state, display);
     if (!display.rowsVisible(element.y, sprite.height * element.size)) return;
     size_t stride = (sprite.width + 7) / 8;

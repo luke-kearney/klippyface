@@ -65,6 +65,8 @@ private:
         // Data values as last drawn, so a still frame redraws when one changes
         uint32_t            stateVersion = 0;
         std::vector<String> lastValues;
+        // ImageStore generation as last drawn: an image arriving redraws the frame
+        uint32_t            imageGeneration = 0;
         // A data value on the current frame is scrolling; step it was last drawn at
         bool                scrolls = false;
         uint32_t            scrollStep = 0;

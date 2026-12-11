@@ -192,7 +192,11 @@ struct DisplaySlotConfig {
 struct SpriteInfo {
     uint16_t    width   = 16;
     uint16_t    height  = 16;
-    String      data;       // base64-encoded bitmap bytes
+    String      data;       // base64-encoded bitmap bytes; empty for an image
+    // An image ("rgb565") is fetched when a face draws it, not sent here
+    bool        image   = false;
+    uint32_t    bytes   = 0;
+    uint32_t    version = 0;
 };
 
 // -------------------------------------------------------------------

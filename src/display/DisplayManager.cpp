@@ -1,4 +1,5 @@
 #include "display/DisplayManager.h"
+#include "comms/ImageStore.h"
 #include "display/Bar.h"
 #include "display/Renderer.h"
 #include "display/Sprite.h"
@@ -549,6 +550,12 @@ void DisplayManager::tickAll(uint32_t now) {
             slot.stateVersion = version;
             values = dataValues(*frame);
             redraw = redraw || values != slot.lastValues;
+        }
+        // An image this frame may have been waiting for has arrived
+        uint32_t imageGeneration = imageStore().generation();
+        if (imageGeneration != slot.imageGeneration) {
+            slot.imageGeneration = imageGeneration;
+            redraw = true;
         }
         // A value too long for its line scrolls: redraw on every step
         uint32_t scrollStep = now / SCROLL_STEP_MS;

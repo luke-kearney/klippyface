@@ -5,6 +5,7 @@
 #include <new>
 
 #include "comms/ConfigFetcher.h"
+#include "comms/ImageStore.h"
 #include "display/DisplayManager.h"
 #include "config/Board.h"
 #include "config/Settings.h"
@@ -280,6 +281,8 @@ void ServerClient::fetchAndQueueConfig() {
 
     // The server this socket is on, which may be a discovered one rather than the saved address
     String json = fetcher.fetchConfig(_host, _port, _useTls, svTlsVerify, mac);
+    // Images named in the config come from the same server
+    imageStore().setServer(_host, _port, _useTls, svTlsVerify);
 
     if (json.length() == 0) {
         Serial.printf("[%s] Config fetch failed\n", TAG);

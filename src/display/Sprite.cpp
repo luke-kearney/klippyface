@@ -79,5 +79,21 @@ Sprite decodeBase64Sprite(const String& base64, uint16_t width, uint16_t height)
 }
 
 Sprite decodeSpriteFromInfo(const SpriteInfo& info) {
+    if (info.image) {
+        Sprite sprite;
+        sprite.width = info.width;
+        sprite.height = info.height;
+        size_t pixels = (size_t)info.width * info.height * 2;
+        size_t mask = (size_t)((info.width + 7) / 8) * info.height;
+        // Anything else isn't a whole image of this size: left out rather than drawn wrong
+        sprite.image = info.bytes == pixels || info.bytes == pixels + mask;
+        if (!sprite.image) {
+            Serial.printf("[%s] Image of %ux%u can't be %u bytes\n",
+                          TAG, info.width, info.height, (unsigned)info.bytes);
+        }
+        sprite.imageBytes = info.bytes;
+        sprite.imageVersion = info.version;
+        return sprite;
+    }
     return decodeBase64Sprite(info.data, info.width, info.height);
 }

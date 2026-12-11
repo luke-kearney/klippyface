@@ -265,7 +265,17 @@ void ConfigDeserializer::parseSprite(JsonObject& spriteJson, SpriteInfo& outSpri
     outSprite.width = spriteJson["width"] | 0;
     outSprite.height = spriteJson["height"] | 0;
     outSprite.data = spriteJson["data"] | "";
+    String format = spriteJson["format"] | "";
+    outSprite.image = format == "rgb565";
+    // Unsigned on purpose: a version is any 32-bit value, and reading it as an int gives 0 for half of them
+    outSprite.bytes = spriteJson["bytes"] | (uint32_t)0;
+    outSprite.version = spriteJson["version"] | (uint32_t)0;
 
+    if (outSprite.image) {
+        Serial.printf("[%s]   Image: %s (%dx%d, %u bytes to fetch)\n",
+                      TAG, spriteId.c_str(), outSprite.width, outSprite.height, (unsigned)outSprite.bytes);
+        return;
+    }
     Serial.printf("[%s]   Sprite: %s (%dx%d, %u bytes base64)\n",
                   TAG, spriteId.c_str(), outSprite.width, outSprite.height,
                   (unsigned)outSprite.data.length());
