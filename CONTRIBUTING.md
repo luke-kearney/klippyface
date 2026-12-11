@@ -59,7 +59,7 @@ npm run build
 ### Without a Printer
 
 ```bash
-# Fake Moonraker on :7125 — set it as the Moonraker host on the server's Printer page
+# Fake Moonraker on :7125 — add it on the server's Printers page (another --port for a second printer)
 dotnet run --project tools/FakeMoonraker -- --profile quad --scenario print-loop
 ```
 

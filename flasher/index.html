@@ -110,6 +110,12 @@
         <rect class="pic-part" x="24" y="46" width="8" height="7" rx="1"/>
         <path class="pic-line" stroke-dasharray="0.1 5" d="M11 8 v40 M45 8 v40"/>
       </symbol>
+      <symbol id="pic-mini" viewBox="0 0 56 56">
+        <rect class="pic-pcb" x="17" y="12" width="22" height="32" rx="3"/>
+        <rect class="pic-part" x="22" y="17" width="12" height="12" rx="1.5"/>
+        <rect class="pic-part" x="24" y="38" width="8" height="6" rx="1"/>
+        <path class="pic-line" stroke-dasharray="0.1 5" d="M13 16 v25 M43 16 v25"/>
+      </symbol>
     </defs>
   </svg>
 
@@ -135,11 +141,16 @@
       <svg class="pic" aria-hidden="true"><use href="#pic-devkit"/></svg>
       <div><strong>ESP32 DevKit (ESP-WROOM-32)</strong><span>With an SH1106 OLED or HX8347D TFT</span></div>
     </label>
+    <label class="board">
+      <input type="radio" name="board" value="esp32c3">
+      <svg class="pic" aria-hidden="true"><use href="#pic-mini"/></svg>
+      <div><strong>ESP32-C3 board (SuperMini and others)</strong><span>With an SH1106 OLED or GC9A01 round display wired to it. New here and not yet confirmed in this flasher: if Install can't connect, hold the board's BOOT button while plugging it in</span></div>
+    </label>
   </div>
   <p class="muted" style="margin-top:10px">The Waveshare boards are all ESP32-S3 chips, so the flasher can't tell them apart: pick the right one. The two round boards look alike but wire the screen differently, and the wrong one leaves it black: go by whether "Touch" is in the name of the board you bought.</p>
 
   <h2>2. Plug it in and install</h2>
-  <p>Connect the board with a USB data cable, then click Install and pick its serial port. Choose <strong>erase</strong> when asked on a first install. Installing resets the board's settings either way; you set WiFi again in the next step.</p>
+  <p>Connect the board with a USB data cable, then click Install and pick its serial port. On a new board, choose <strong>erase</strong> when asked. On a board that already runs Klippyface, the flasher offers <strong>Update</strong>, which keeps its WiFi, name and server address.</p>
   <div class="install">
     <p id="pick-first" class="muted">Pick your board above first.</p>
     <esp-web-install-button id="install" hidden>
@@ -151,14 +162,27 @@
 
   <h2>3. Then</h2>
   <ol>
-    <li>After installing, the flasher offers to <strong>connect the board to WiFi</strong>: pick your network and enter its password. (Skipped it? On your phone, join <strong>Klippyface-Setup</strong> instead, enter your WiFi and leave <strong>Server address</strong> blank.)</li>
+    <li>After installing on a new board, the flasher offers to <strong>connect the board to WiFi</strong>: pick your network and enter its password. (Skipped it? On your phone, join <strong>Klippyface-Setup</strong> instead, enter your WiFi and leave <strong>Server address</strong> blank.)</li>
     <li>In the Klippyface web UI, open <strong>Nodes</strong> and <strong>Accept</strong> the board under Pending</li>
   </ol>
+  <p style="margin-top:12px">An updated board needs neither step: it reconnects on its own.</p>
   <p style="margin-top:16px">Full walkthrough and troubleshooting: <a href="https://github.com/luke-kearney/klippyface/blob/master/docs/getting-started.md">Getting Started</a>.</p>
 </main>
 <script>
   const button = document.getElementById('install');
   const manifestFor = (env) => `manifest-${env}.json`;
+
+  // Every build reports itself as "Klippyface" over Improv, while the
+  // manifests carry the board in their name. Treat them as the same firmware,
+  // so a board that already runs Klippyface gets Update (no erase) and not
+  // Install. Only when the chip matches the board picked above: with the
+  // wrong one picked, the dialog offers Install and then refuses the chip.
+  // Boards that share a chip (the two round 1.28") can't be told apart here.
+  button.overrides = {
+    checkSameFirmware: (manifest, info) =>
+      info.firmware === 'Klippyface' &&
+      manifest.builds.some((build) => build.chipFamily === info.chipFamily),
+  };
 
   document.getElementById('boards').addEventListener('change', (e) => {
     if (e.target.name !== 'board') return;

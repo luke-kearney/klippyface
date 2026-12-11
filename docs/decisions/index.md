@@ -573,3 +573,33 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** The first config rebuilds the panel driver, so there is one blink between the status screen and the first face. `esp32dev` still shows nothing before its config, because its display is wired by the user. A node that reboots while the server is down has forgotten the goodbye and shows "no server" until its timers turn it off. A lost WiFi or server no longer wakes sleeping screens. New firmware on an older server can't tell pending from slow, and says "Loading faces" with a hint. A hard-killed server looks like a crash, which is what it is.
 
 ---
+
+## 2026-12-09: Several printers, one per node
+
+**Context:** The server held one Moonraker connection, so a second printer meant a second Klippyface server (#66). Amends "The server relays Moonraker to nodes" (2026-10-06).
+
+**Decision:** The single `MoonrakerSettings` row becomes a `Printers` table, and `PrinterManager` runs a `MoonrakerService` with its own `PrinterStateStore` per printer. Each node follows one printer (`Node.PrinterId`), picked on its page or when accepting it. All of a node's displays follow it, since the firmware keeps one printer state, one sleep timer and one `moonraker.connected` flag per node. A node with no printer, or whose printer was deleted, follows the default: the oldest printer. That way an upgraded install (whose saved connection becomes "Printer") and a single-printer setup need no extra step. Moving a node sends it the new printer's `moonraker_status` and a full `state`, which the firmware already treats as a fresh start, so there's no firmware change and no config push. `RESPOND MSG="display:…"` without `node=` goes to the nodes of the printer that printed it; `node=` reaches the named node whatever its printer. The editor's data keys are every printer's keys, since faces are shared.
+
+**Consequences:** One display per printer on a node with two screens isn't possible; it would need per-display state in the firmware. Deleting the default printer makes the next-oldest the default, which moves every node without a pick. Macros that relied on `display:` without `node=` reaching nodes watching other printers must name the node now.
+
+---
+
+## 2026-12-09: The flasher installs the firmware in parts, so an update keeps settings
+
+**Context:** The flasher wrote each board's merged `-full.bin` at `0x0`. That image is flat, so it also covered the settings (NVS, `0x9000`–`0xe000`) with blank bytes: every flasher update reset WiFi, the display's name and the server address, even with "erase" declined (#55). Publishing the bootloader, partition table and `boot_app0` as extra release assets was considered, at fifteen more files per release.
+
+**Decision:** `scripts/build_flasher_site.sh` cuts the `-full.bin` it already downloads into bootloader, partition table, `boot_app0` and app, and each manifest lists them at their own offsets (bootloader at `0x1000` on the classic ESP32, `0x0` on the S3 and C3), leaving the settings area out. The release workflow and its assets are unchanged. The script refuses an image whose bootloader, partition table or app isn't where it expects, or that has data in the settings area. The page tells ESP Web Tools that firmware reporting itself as "Klippyface" over Improv, on the chip the picked board uses, is the same firmware as the manifest's "Klippyface (board)", so a board that already runs it is offered Update, which never erases, in place of Install. With the wrong chip picked the dialog offers Install, and ESP Web Tools refuses the chip before erasing anything; the two round 1.28" boards share a chip and can't be told apart this way. The ESP32-C3 build gets a flasher entry at the same time (#68).
+
+**Consequences:** Updating from the browser keeps a board's settings; erase on a first install still gives a clean board. `boot_app0` is still written on every install, which points the board back at the first app slot: that has to stay once OTA updates use the second slot (#69). The layout is assumed to be the same in every partition table in use; a table that moves NVS or the app needs the script changed, and the checks fail the build until then. The parts were checked byte for byte against the 0.10.0 release images for all five boards. Update detection needs firmware with Improv (0.8.0 or later); older boards get Install and keep their settings by leaving erase unticked. An update was verified on a Touch 1.28 (0.9.0 build to 0.10.0) and on a classic ESP32 DevKit, whose bootloader offset differs (0.8.0 build to 0.10.0): both were offered Update and came back on WiFi with their names. Not verified on hardware: a first install with erase, and the C3 through the flasher at all.
+
+---
+
+## 2026-12-11: Temperature and target in one value is a data key, not an element option
+
+**Context:** Showing a heater's actual and target temperature meant two data values side by side, which drift apart as the digits change (#4). The issue left the shape open: an option on the data value, or a new element type.
+
+**Decision:** A key ending `.temps` (`klippyface.nozzle.temps`, `extruder.temps`, `extruderN.temps`, `heater_bed.temps`) is resolved by the firmware from that heater's `.temperature` and `.target`: `210/220°C`. The target is left out while the heater is off (target 0), so an idle printer reads `25°C`, and reads `--` when it's missing. The server never has a value for the key; `DataKeyCatalog` offers it in the editor and `NodeStateRelay` sends the two keys behind it. The format already follows the key's ending (`.temperature`, `_weight`, `progress`), and the node already has keys it fills in itself (`moonraker.connected`, `node.chip.temperature`), so this needs no new element field, no database migration and nothing in the inspector.
+
+**Consequences:** The `.temps` ending is part of the contract from here on. Firmware before 0.11.0 shows `--` for these keys and is otherwise unaffected. The text gets shorter when the heater turns off, so the value's width still changes then; it stays centred on its X/Y. There is no per-element choice of separator or of always showing the target: that would be the element option this avoids.
+
+---

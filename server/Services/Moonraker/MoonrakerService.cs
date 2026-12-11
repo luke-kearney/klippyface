@@ -36,10 +36,10 @@ public interface IPrinterStateListener
     Task OnGcodeResponseAsync(string line);
 }
 
-/// <summary>Where the Moonraker connection settings come from (the database, or a test).</summary>
+/// <summary>Where one printer's connection settings come from (the database, or a test).</summary>
 public interface IMoonrakerSettingsProvider
 {
-    Task<MoonrakerSettings> GetAsync(CancellationToken ct);
+    Task<Printer> GetAsync(CancellationToken ct);
 }
 
 public sealed class MoonrakerServiceOptions
@@ -56,9 +56,10 @@ public sealed class MoonrakerServiceOptions
 }
 
 /// <summary>
-/// Holds the server's one connection to Moonraker. Subscribes to the objects
-/// displays use, keeps <see cref="PrinterStateStore"/> current, and passes every
-/// change, connection change and console line to the listener (the node relay).
+/// Holds one printer's connection to Moonraker (<see cref="PrinterManager"/> runs one
+/// per printer). Subscribes to the objects displays use, keeps its
+/// <see cref="PrinterStateStore"/> current, and passes every change, connection
+/// change and console line to the listener (the node relay).
 /// </summary>
 public sealed partial class MoonrakerService(
     IMoonrakerSettingsProvider settings,
@@ -72,6 +73,8 @@ public sealed partial class MoonrakerService(
     private MoonrakerStatus _status = new(MoonrakerState.NotConfigured, null, []);
     private bool _statusReported;
     private SpoolmanTracker? _spoolman;
+    // For log lines, which otherwise can't tell printers apart
+    private string _name = "";
 
     public MoonrakerStatus Status
     {
@@ -117,6 +120,7 @@ public sealed partial class MoonrakerService(
             try
             {
                 var current = await settings.GetAsync(session.Token);
+                _name = current.Name;
                 if (!current.IsConfigured)
                 {
                     await SetStatusAsync(MoonrakerState.NotConfigured, null, []);
@@ -133,14 +137,14 @@ public sealed partial class MoonrakerService(
             }
             catch (OperationCanceledException) when (reconnect.IsCancellationRequested)
             {
-                log.LogInformation("Moonraker settings changed; reconnecting");
+                log.LogInformation("Printer {Printer}: settings changed; reconnecting", _name);
                 continue;
             }
             catch (Exception e) when (e is WebSocketException or MoonrakerRpcException or TimeoutException
                                           or HttpRequestException or UriFormatException or OperationCanceledException)
             {
                 failures++;
-                log.LogWarning("Moonraker connection failed: {Message}", e.Message);
+                log.LogWarning("Printer {Printer}: Moonraker connection failed: {Message}", _name, e.Message);
                 await SetStatusAsync(MoonrakerState.Disconnected, e.Message, []);
             }
 
@@ -156,11 +160,11 @@ public sealed partial class MoonrakerService(
         }
     }
 
-    private async Task RunSessionAsync(MoonrakerSettings current, CancellationToken ct)
+    private async Task RunSessionAsync(Printer current, CancellationToken ct)
     {
         var uri = current.WebSocketUri;
         await SetStatusAsync(MoonrakerState.Connecting, uri.ToString(), []);
-        log.LogInformation("Connecting to Moonraker at {Uri}", uri);
+        log.LogInformation("Printer {Printer}: connecting to Moonraker at {Uri}", _name, uri);
 
         await using var rpc = await MoonrakerRpcClient.ConnectAsync(uri, current.ApiKey, ct);
         var spoolman = _spoolman = new SpoolmanTracker(store, log);
@@ -285,7 +289,7 @@ public sealed partial class MoonrakerService(
         }
 
         var changes = store.Replace(reply?["status"] as JsonObject ?? new JsonObject());
-        log.LogInformation("Subscribed to {Count} Moonraker objects: {Objects}", objects.Count, string.Join(", ", objects));
+        log.LogInformation("Printer {Printer}: subscribed to {Count} Moonraker objects: {Objects}", _name, objects.Count, string.Join(", ", objects));
 
         await SetReadyStatusAsync(objects);
         if (changes.Count > 0)

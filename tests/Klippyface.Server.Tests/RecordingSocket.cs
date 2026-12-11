@@ -12,6 +12,9 @@ internal sealed class RecordingSocket : WebSocket
     /// <summary>The reason the server gave for closing, if it did.</summary>
     public string? ClosedWith { get; private set; }
 
+    /// <summary>Sends fail, as on a socket whose node just lost power.</summary>
+    public bool Broken { get; set; }
+
     public override WebSocketState State => WebSocketState.Open;
     public override WebSocketCloseStatus? CloseStatus => null;
     public override string? CloseStatusDescription => null;
@@ -20,6 +23,7 @@ internal sealed class RecordingSocket : WebSocket
     public override Task SendAsync(ArraySegment<byte> buffer, WebSocketMessageType messageType,
         bool endOfMessage, CancellationToken cancellationToken)
     {
+        if (Broken) throw new WebSocketException("The remote party closed the WebSocket connection");
         lock (Messages)
             Messages.Add(JsonNode.Parse(Encoding.UTF8.GetString(buffer))!.AsObject());
         return Task.CompletedTask;

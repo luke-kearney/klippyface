@@ -13,16 +13,18 @@ stable: true
 | GET | `/api/config/node?mac={mac}` | **Main endpoint ESP32 calls.** Returns per-node config JSON. |
 | GET | `/api/config/library` | Returns full library (for web UI preview/edit) |
 
-## Moonraker Endpoints
+## Printer Endpoints
 
-The server's one connection to Moonraker (Web UI **Printer** page).
+The server's Moonraker connections, one per printer (Web UI **Printers** page). Each node follows one printer (`printer_id` on the node); a node without one follows the **default printer**, the oldest one.
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| GET | `/api/moonraker` | Settings and live status: `{ host, port, use_tls, has_api_key, status: { state, detail?, connected, objects[] } }`. `state` is `NotConfigured`, `Connecting`, `KlippyNotReady`, `Ready` or `Disconnected` |
-| PUT | `/api/moonraker` | Save `{ host, port, use_tls, api_key? }` and reconnect. `api_key` omitted keeps the saved key, `""` clears it. `400` for a URL instead of a host, or a bad port |
-| GET | `/api/moonraker/data-keys` | Data keys the editor offers for this printer: `[{ key, label, group }]`. The common keys, plus `klippyface.tool` and `extruderN.*` per tool when Moonraker reports more than one extruder. Faces can bind any key |
-| GET | `/api/moonraker/state` | Every value the server has, flattened to data keys (`{ "extruder.temperature": 210.5, ... }`) |
+| GET | `/api/printers` | Every printer, default first: `[{ id, name, host, port, use_tls, has_api_key, is_default, nodes, status: { state, detail?, connected, objects[] } }]`. `state` is `NotConfigured`, `Connecting`, `KlippyNotReady`, `Ready`, `KlippyShutdown` or `Disconnected`. `nodes` counts the nodes that picked it (not those following the default) |
+| POST | `/api/printers` | Add a printer: `{ name, host, port, use_tls, api_key? }`, and connect to it. `400` for a missing name, a URL instead of a host, or a bad port |
+| PUT | `/api/printers/{id}` | Save `{ name, host, port, use_tls, api_key? }` and reconnect. `api_key` omitted keeps the saved key, `""` clears it |
+| DELETE | `/api/printers/{id}` | Disconnect and delete it. Nodes that picked it follow the default printer from then on; every connected node is sent its printer's status and state again |
+| GET | `/api/printers/data-keys` | Data keys the editor offers: `[{ key, label, group }]`. The common keys, plus, from any printer, `klippyface.tool` and `extruderN.*` per tool when it has more than one extruder and the filament keys when it has Spoolman. Each key once; faces are shared, so every printer's keys are listed. Faces can bind any key |
+| GET | `/api/printers/{id}/state` | Every value the server has for that printer, flattened to data keys (`{ "extruder.temperature": 210.5, ... }`) |
 
 ## Node Endpoints
 
@@ -30,10 +32,10 @@ The server's one connection to Moonraker (Web UI **Printer** page).
 |--------|-------|-------------|
 | GET | `/api/nodes` | List all nodes. `status` is `accepted` or `pending`; `chip_temperature` is the °C from the node's last heartbeat; `chip_temperature_supported` is `false` when the node says its chip has no usable sensor, `null` when unknown (live only: both `null` while offline). `firmware_update_available` is true when the node's firmware is an older release than the server (a dev build counts as the release it was built from; unknown firmware is never flagged) |
 | POST | `/api/nodes` | Register a node by MAC: `{ mac_address, friendly_name, description }`. The MAC is normalised to `AA:BB:CC:DD:EE:FF` (`400` if it isn't one). If that MAC is already pending, it's accepted instead (`200`); `409` if it's already accepted |
-| POST | `/api/nodes/{id}/accept` | Accept a pending node: `{ friendly_name?, preset_id? }`. `preset_id` adds a display from that board preset, `""` adds none, leaving it out adds the preset for the node's board when it has exactly one. Sends the node `refresh_config` straight away. `409` if already accepted |
+| POST | `/api/nodes/{id}/accept` | Accept a pending node: `{ friendly_name?, preset_id?, printer_id? }`. `preset_id` adds a display from that board preset, `""` adds none, leaving it out adds the preset for the node's board when it has exactly one. `printer_id` picks the printer it follows (left out or `""`: the default; `400` if unknown). Sends the node `refresh_config` straight away. `409` if already accepted |
 | DELETE | `/api/nodes/pending` | Remove every pending node: `{ removed }`. Boards still on reconnect and come back as pending |
 | GET | `/api/nodes/{id}` | Get node + displays + assignments |
-| PUT | `/api/nodes/{id}` | Update node: `{ friendly_name, description, sleep_after_seconds?, sleep_mode?, sleep_brightness?, brightness? }`. `sleep_after_seconds` is 0 (never) to 86400; `sleep_mode` is `"off"` (screens off while asleep) or `"dim"` (dimmed to `sleep_brightness`, 1 to 100 %); `brightness` is 0 to 100 % and dims every screen on the node. Leaving any of them out keeps it, changing one pushes a new config |
+| PUT | `/api/nodes/{id}` | Update node: `{ friendly_name, description, sleep_after_seconds?, sleep_mode?, sleep_brightness?, brightness?, printer_id? }`. `sleep_after_seconds` is 0 (never) to 86400; `sleep_mode` is `"off"` (screens off while asleep) or `"dim"` (dimmed to `sleep_brightness`, 1 to 100 %); `brightness` is 0 to 100 % and dims every screen on the node. `printer_id` is the printer the node follows, `""` for the default (`400` if unknown); a change sends the node that printer's `moonraker_status` and a full `state`, with no config push. Leaving any of them out keeps it, changing a sleep or brightness setting pushes a new config |
 | DELETE | `/api/nodes/{id}` | Delete node + displays + assignments and close its WebSocket. Also how a pending node is rejected; a board still on reconnects and comes back as pending |
 | GET | `/api/ws/node/{mac}` | **WebSocket** — persistent channel for online tracking, heartbeat, config push and relayed printer state |
 | GET | `/api/nodes/{id}/displays` | List displays on node |
@@ -242,15 +244,15 @@ with a `type` field:
 | `server_shutdown` | `{}` | The server is stopping on purpose (SIGTERM, Ctrl+C, `docker stop`). Sent to every node, then the socket is closed. Nodes turn their screens off instead of reporting a lost server. A crash or power cut sends nothing |
 | `refresh_config` | `{}` | Admin-edited config (display/group/assignment changes) |
 | `refresh_library` | `{}` | Admin-edited library (future) |
-| `moonraker_status` | `{ connected: bool }` | After every hello, and whenever the server's Moonraker connection changes. `false` while Moonraker is unreachable or Klipper isn't ready |
-| `state` | `{ full: bool, values: { "<data key>": value } }` | After every hello (`full: true`, replaces everything), then changes only. Values are raw Moonraker values (numbers, strings, `null` = key gone). Only the keys the node's faces bind to, plus `klippyface.state` and `klippyface.active` |
-| `display_cmd` | `{ group, set?, loop? }` | A Klipper `RESPOND MSG="display:…"` line addressed to this node (or to all nodes, without `node=`) |
+| `moonraker_status` | `{ connected: bool }` | After every hello, whenever the connection to the node's printer changes, and when the node moves to another printer. `false` while Moonraker is unreachable, Klipper isn't ready, or there are no printers |
+| `state` | `{ full: bool, values: { "<data key>": value } }` | After every hello and when the node moves to another printer (`full: true`, replaces everything), then changes only. Values are raw Moonraker values (numbers, strings, `null` = key gone) from the printer the node follows. Only the keys the node's faces bind to, plus `klippyface.state` and `klippyface.active` |
+| `display_cmd` | `{ group, set?, loop? }` | A Klipper `RESPOND MSG="display:…"` line addressed to this node by `node=` (from any printer), or, without `node=`, to every node following the printer it came from |
 
 ### Connection Lifecycle
 
 1. ESP connects → sends `hello` with `config_version`. A path that isn't a MAC is closed with `Invalid MAC address`. An unknown MAC is added as a pending node: the socket stays open but the server answers its hello with `node_status` only, until it's accepted (then `refresh_config`). With 10 nodes already pending, a new MAC is closed with `Too many pending nodes`
 2. Server compares against DB `LastConfigVersion` — if stale, sends `refresh_config`
-3. Server sends `moonraker_status` and a full `state` for the keys the node's faces bind to
+3. Server sends `moonraker_status` and a full `state` for the keys the node's faces bind to, from the printer it follows
 4. ESP fetches config via HTTP `GET /api/config/node?mac=...`, applies, re-announces with updated version (and gets a fresh `state` for the new faces)
 5. Printer changes arrive as `state` (`full: false`); `klippyface.state` changes fire `state:<value>` triggers
 6. ESP sends `heartbeat` every 30s; server persists `LastSeen` and tracks `IsOnline`
@@ -269,7 +271,7 @@ Any element can also have `color_key`: a data key whose value is a `#RRGGBB` col
 
 ### Data Binding Keys
 
-A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any object the server subscribes to: `print_stats`, `virtual_sdcard`, `display_status`, `toolhead`, `idle_timeout`, `webhooks`, `heater_bed`, `extruder*`. The node formats by the key's ending: `.temperature`/`.target` → `°C`, ending in `progress` (0–1) → `%`, otherwise the number or text as is. A key the printer doesn't have shows `--`.
+A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any object the server subscribes to: `print_stats`, `virtual_sdcard`, `display_status`, `toolhead`, `idle_timeout`, `webhooks`, `heater_bed`, `extruder*`. The node formats by the key's ending: `.temperature`/`.target` → `°C`, ending in `progress` (0–1) → `%`, otherwise the number or text as is. A key ending `.temps` isn't sent: the node joins that heater's `.temperature` and `.target` itself, and the server sends it those two. A key the printer doesn't have shows `--`.
 
 | Key | Source | Example output |
 |-----|--------|----------------|
@@ -281,6 +283,7 @@ A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any obj
 | `extruder.target`, `extruderN.target` | A specific tool's nozzle target | `"220°C"` |
 | `heater_bed.temperature` | Bed temp | `"60°C"` |
 | `heater_bed.target` | Bed target | `"65°C"` |
+| `klippyface.nozzle.temps`, `extruder.temps`, `extruderN.temps`, `heater_bed.temps` | Node-side: that heater's temperature and target in one. The target is left out while the heater is off (target 0), and reads `--` when the server hasn't sent one. Firmware before 0.11.0 shows `--` | `"210/220°C"`, `"25°C"`, `"210/--°C"` |
 | `klippyface.state` | The printer state the server works out (see [Printer States](#printer-states)); drives `state:*` triggers | `"heating"` |
 | `klippyface.active` | `true` while the state is printing, paused, heating, busy or error; nodes don't sleep their screens then | `true` |
 | `spool.name` | The active Spoolman spool's filament name (falls back to its material). Filament keys come from Moonraker's `[spoolman]` integration and are gone when no spool is active | `"Galaxy Black"` |

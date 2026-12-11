@@ -82,6 +82,8 @@ void PrinterState::apply(JsonObjectConst values, bool full) {
     _version++;
 }
 
+static const char* TEMPS_SUFFIX = ".temps";
+
 static bool endsWith(const String& s, const char* suffix) {
     size_t n = strlen(suffix);
     return s.length() >= n && strcmp(s.c_str() + s.length() - n, suffix) == 0;
@@ -117,6 +119,28 @@ String PrinterState::resolve(const String& key) const {
         char buf[12];
         snprintf(buf, sizeof(buf), "%d°C", celsius);
         return buf;
+    }
+
+    // "<heater>.temps": actual and target in one, "210/220°C". The target is
+    // left out while the heater is off, so an idle printer reads "25°C"
+    if (endsWith(key, TEMPS_SUFFIX)) {
+        String heater = key.substring(0, key.length() - strlen(TEMPS_SUFFIX));
+        float actual = NAN;
+        float target = NAN;
+        if (_mutex && xSemaphoreTake(_mutex, portMAX_DELAY) == pdTRUE) {
+            auto it = _values.find(heater + ".temperature");
+            if (it != _values.end() && it->second.isNumber) actual = it->second.number;
+            it = _values.find(heater + ".target");
+            if (it != _values.end() && it->second.isNumber) target = it->second.number;
+            xSemaphoreGive(_mutex);
+        }
+
+        if (isnan(actual)) return "--";
+        char temps[24];
+        if (isnan(target)) snprintf(temps, sizeof(temps), "%.0f/--°C", actual);
+        else if (target < 0.5f) snprintf(temps, sizeof(temps), "%.0f°C", actual);
+        else snprintf(temps, sizeof(temps), "%.0f/%.0f°C", actual, target);
+        return temps;
     }
 
     Value value;

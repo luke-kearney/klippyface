@@ -30,6 +30,50 @@ public class DataKeyCatalogTests
     }
 
     [Fact]
+    public void Each_heater_gets_a_combined_temperature_and_target_key()
+    {
+        var single = DataKeyCatalog.Build(["extruder", "heater_bed"], NoValues, spoolman: false);
+        var quad = DataKeyCatalog.Build(["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"], NoValues, spoolman: false);
+
+        Assert.Contains(single, k => k.Key == "klippyface.nozzle.temps" && k.Label == "Nozzle temp / target");
+        Assert.Contains(single, k => k.Key == "heater_bed.temps");
+        Assert.DoesNotContain(single, k => k.Key == "extruder.temps");
+        Assert.Equal(
+            ["extruder.temps", "extruder1.temps", "extruder2.temps", "extruder3.temps"],
+            quad.Where(k => k.Group == "Tools" && k.Key.EndsWith(".temps")).Select(k => k.Key));
+    }
+
+    [Fact]
+    public void A_combined_key_is_made_from_its_heaters_temperature_and_target()
+    {
+        Assert.Equal(["heater_bed.temperature", "heater_bed.target"], DataKeyCatalog.Parts("heater_bed.temps"));
+        Assert.Equal(["klippyface.nozzle.temperature", "klippyface.nozzle.target"], DataKeyCatalog.Parts("klippyface.nozzle.temps"));
+        Assert.Equal(["print_stats.progress"], DataKeyCatalog.Parts("print_stats.progress"));
+    }
+
+    [Fact]
+    public void Several_printers_offer_every_printers_keys_once()
+    {
+        var single = DataKeyCatalog.Build(["extruder", "heater_bed"], NoValues, spoolman: false);
+        var quad = DataKeyCatalog.Build(["extruder", "extruder1", "extruder2", "extruder3", "heater_bed"], NoValues, spoolman: false);
+
+        var keys = DataKeyCatalog.Merge([single, quad]);
+
+        Assert.Equal(keys.Count, keys.Select(k => k.Key).Distinct().Count());
+        Assert.Contains(keys, k => k.Key == "extruder3.temperature");
+        Assert.Contains(keys, k => k.Key == PrinterStateStore.NozzleTemperatureKey && k.Label == "Nozzle temp (active tool)");
+    }
+
+    [Fact]
+    public void With_no_printers_the_common_keys_are_offered()
+    {
+        var keys = DataKeyCatalog.Merge([]).Select(k => k.Key).ToList();
+
+        Assert.Contains("print_stats.progress", keys);
+        Assert.Contains("heater_bed.temperature", keys);
+    }
+
+    [Fact]
     public void Without_moonraker_the_common_keys_are_still_offered()
     {
         var keys = DataKeyCatalog.Build([], NoValues, spoolman: false).Select(k => k.Key).ToList();

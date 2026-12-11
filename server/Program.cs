@@ -50,14 +50,13 @@ builder.Services.AddHttpClient(UpdateChecker.HttpClientName, client =>
 builder.Services.AddSingleton<UpdateChecker>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<UpdateChecker>());
 
-// One Moonraker connection for the whole server; nodes get printer state through it
-builder.Services.AddSingleton<PrinterStateStore>();
-builder.Services.AddSingleton<NodeStateRelay>();
-builder.Services.AddSingleton<IPrinterStateListener>(sp => sp.GetRequiredService<NodeStateRelay>());
-builder.Services.AddSingleton<IMoonrakerSettingsProvider, DbMoonrakerSettingsProvider>();
+// One Moonraker connection per printer; each node gets the state of the printer it follows
 builder.Services.AddSingleton(new MoonrakerServiceOptions());
-builder.Services.AddSingleton<MoonrakerService>();
-builder.Services.AddHostedService(sp => sp.GetRequiredService<MoonrakerService>());
+builder.Services.AddSingleton<PrinterManager>();
+builder.Services.AddSingleton<IPrinterDirectory>(sp => sp.GetRequiredService<PrinterManager>());
+builder.Services.AddSingleton<NodeStateRelay>();
+builder.Services.AddSingleton<IPrinterEvents>(sp => sp.GetRequiredService<NodeStateRelay>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<PrinterManager>());
 
 builder.Services.ConfigureHttpJsonOptions(options =>
 {
@@ -126,7 +125,7 @@ app.MapLibraryApi();
 app.MapSpritesApi();
 app.MapPresetsApi();
 app.MapConfigApi();
-app.MapMoonrakerApi();
+app.MapPrintersApi();
 app.MapVersionApi();
 
 app.Run();

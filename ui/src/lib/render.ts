@@ -28,14 +28,16 @@ export function hexToRgb(hex: string): RGB {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }
 
-/** Offered when the server's list (GET /api/moonraker/data-keys) isn't available. */
+/** Offered when the server's list (GET /api/printers/data-keys) isn't available. */
 export const COMMON_DATA_KEYS: DataKey[] = [
   { key: 'print_stats.progress', label: 'Print progress', group: 'Print' },
   { key: 'klippyface.state', label: 'Printer state', group: 'Print' },
   { key: 'klippyface.nozzle.temperature', label: 'Nozzle temp', group: 'Nozzle' },
   { key: 'klippyface.nozzle.target', label: 'Nozzle target', group: 'Nozzle' },
+  { key: 'klippyface.nozzle.temps', label: 'Nozzle temp / target', group: 'Nozzle' },
   { key: 'heater_bed.temperature', label: 'Bed temp', group: 'Bed' },
   { key: 'heater_bed.target', label: 'Bed target', group: 'Bed' },
+  { key: 'heater_bed.temps', label: 'Bed temp / target', group: 'Bed' },
   { key: 'moonraker.connected', label: 'Moonraker status', group: 'Status' },
   { key: 'node.chip.temperature', label: 'Display chip temp', group: 'Status' },
 ]
@@ -64,7 +66,10 @@ export function sampleValue(key: string): string {
   if (key.startsWith('spool.')) {
     const sample = SPOOL_SAMPLES[key.slice(key.lastIndexOf('.') + 1)]
     if (sample) return sample
-  }  if (key.endsWith('.temperature') || key.endsWith('.target')) return key.startsWith('heater_bed') ? '60°C' : '215°C'
+  }
+  // Temperature and target in one; the firmware leaves the target out while the heater is off
+  if (key.endsWith('.temps')) return key.startsWith('heater_bed') ? '58/60°C' : '212/215°C'
+  if (key.endsWith('.temperature') || key.endsWith('.target')) return key.startsWith('heater_bed') ? '60°C' : '215°C'
   if (key.endsWith('_weight')) return '742g'
   if (key.endsWith('_length')) return '1.52m'
   if (key.endsWith('progress')) return '42.0%'

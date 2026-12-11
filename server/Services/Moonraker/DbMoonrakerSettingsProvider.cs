@@ -4,13 +4,14 @@ using Klippyface.Server.Models;
 
 namespace Klippyface.Server.Services.Moonraker;
 
-/// <summary>Reads the saved Moonraker settings; a fresh database has none (not configured).</summary>
-public sealed class DbMoonrakerSettingsProvider(IServiceScopeFactory scopes) : IMoonrakerSettingsProvider
+/// <summary>Reads one printer's saved settings; a printer that's gone reads as not configured.</summary>
+public sealed class DbMoonrakerSettingsProvider(string printerId, IServiceScopeFactory scopes) : IMoonrakerSettingsProvider
 {
-    public async Task<MoonrakerSettings> GetAsync(CancellationToken ct)
+    public async Task<Printer> GetAsync(CancellationToken ct)
     {
         using var scope = scopes.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<KlippyfaceDbContext>();
-        return await db.MoonrakerSettings.AsNoTracking().FirstOrDefaultAsync(s => s.Id == MoonrakerSettings.SingletonId, ct) ?? new MoonrakerSettings();
+        return await db.Printers.AsNoTracking().FirstOrDefaultAsync(p => p.Id == printerId, ct)
+               ?? new Printer { Id = printerId };
     }
 }

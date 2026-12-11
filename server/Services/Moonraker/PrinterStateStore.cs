@@ -19,8 +19,9 @@ public sealed class PrinterStateStore
     public const string ToolKey = "klippyface.tool";
 
     /// <summary>The active tool's nozzle, so faces follow tool changes on multi-tool printers.</summary>
-    public const string NozzleTemperatureKey = "klippyface.nozzle.temperature";
-    public const string NozzleTargetKey = "klippyface.nozzle.target";
+    public const string NozzleKey = "klippyface.nozzle";
+    public const string NozzleTemperatureKey = NozzleKey + ".temperature";
+    public const string NozzleTargetKey = NozzleKey + ".target";
 
     /// <summary>Filament the current (or last) print has used, in metres; Klipper only has millimetres.</summary>
     public const string UsedLengthKey = "klippyface.print.used_length";

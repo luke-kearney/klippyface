@@ -29,6 +29,12 @@ public class Node
     /// <summary>Brightness a sleeping screen dims to when <see cref="SleepMode"/> is "dim", 1-100 %.</summary>
     public int SleepBrightness { get; set; } = 5;
 
+    /// <summary>The printer whose state the node shows; null follows the default printer (the oldest).</summary>
+    public string? PrinterId { get; set; }
+
+    [JsonIgnore]
+    public Printer? Printer { get; set; }
+
     /// <summary>Brightness of every screen on the node, 0-100 %; each display's own brightness scales within it.</summary>
     public int Brightness { get; set; } = 100;
 
