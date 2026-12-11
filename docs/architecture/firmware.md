@@ -141,6 +141,8 @@ tick(now_ms) → const Frame*
   ├── Advances frame once its duration elapses: frame duration_ms,
   │   else set frame_time (fallback for frames with none), else 1000ms
   ├── Handles loop_count (0=forever, 1=play-once, N=play-N)
+  ├── A set that has played its loops hands over to the next set in the group (startNextSet);
+  │   the last set rests on its final frame, and a set that loops forever never moves on
   └── Returns current frame (or null between loops)
 ```
 

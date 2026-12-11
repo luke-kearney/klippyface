@@ -202,8 +202,35 @@ void AnimationEngine::advanceFrame() {
         } else if (_loopCountRemaining > 1) {
             _loopCountRemaining--;
             _frameIndex = 0;
-        } else {
+        } else if (!startNextSet()) {
+            // The group's last set: rest on its final frame
             _frameIndex = set->frames.size() - 1;
         }
     }
+}
+
+// A set that has played its loops hands over to the one after it in the group,
+// so a group can be a sequence: an intro, then the face that stays. A set that
+// loops forever never gets here. False when there is no later set to play.
+bool AnimationEngine::startNextSet() {
+    const Group* group = findGroup(_currentGroupId);
+    if (!group) return false;
+
+    for (size_t i = 0; i + 1 < group->sets.size(); i++) {
+        if (group->sets[i].id != _currentSetId) continue;
+        // Sets with no frames are skipped, not stopped on
+        for (size_t next = i + 1; next < group->sets.size(); next++) {
+            const Set& set = group->sets[next];
+            if (set.frames.empty()) continue;
+            _currentSetId = set.id;
+            _frameIndex = 0;
+            _loopCountRemaining = set.loop_forever ? 0 : set.loop_count;
+            Serial.printf("[%s] Next set in %s: %s, frames: %u, loop: %s\n",
+                          TAG, _currentGroupId.c_str(), set.id.c_str(), (unsigned)set.frames.size(),
+                          set.loop_forever ? "forever" : String(_loopCountRemaining).c_str());
+            return true;
+        }
+        return false;
+    }
+    return false;
 }

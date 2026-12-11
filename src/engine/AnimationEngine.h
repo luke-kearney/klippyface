@@ -40,6 +40,7 @@ private:
 
     void startGroup(const String& groupId);
     void advanceFrame();
+    bool startNextSet();
     uint32_t currentFrameDuration() const;
     const Group* findGroup(const String& groupId) const;
     const Set* findCurrentSet() const;

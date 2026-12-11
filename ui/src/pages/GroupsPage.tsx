@@ -129,7 +129,7 @@ export function GroupsPage() {
     <Page>
       <PageHeader
         title="Groups"
-        description="A group is a pool of animated sets. Displays show a group, picking among its sets. Drag groups between folders to organise them."
+        description="A group holds one or more animated sets. A display shows a group starting with its first set; a set that has played its loops hands over to the next. Drag groups between folders to organise them."
         actions={
           <>
             <StarterPackButton />
