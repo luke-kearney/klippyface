@@ -1,6 +1,7 @@
 // Software renderer that mirrors the firmware (src/display/Renderer.cpp + Adafruit GFX)
 // so previews match what the panel shows, pixel for pixel.
 
+import { barGeometry, drawBar, parseBar } from './bar'
 import { FONT_5X7 } from './font5x7'
 import type { Bitmap } from './sprite'
 import type { DataKey, FrameElement } from './types'
@@ -75,6 +76,9 @@ export function sampleValue(key: string): string {
   if (key.endsWith('progress')) return '42.0%'
   return '?'
 }
+
+/** How full the preview draws a bar, 0–1000: the same 42% as the progress sample. */
+export const SAMPLE_BAR_PERMILLE = 420
 
 /** Non-ASCII characters in the CP437 5x7 font → glyph; keep in step with GLYPHS in src/display/FontText.cpp. */
 // prettier-ignore
@@ -170,9 +174,13 @@ function drawText(c: Canvas, bytes: Uint8Array, x0: number, y0: number, rgb: RGB
 
 const sizeOf = (el: Pick<FrameElement, 'size'>) => Math.min(8, Math.max(1, el.size || 1))
 
-/** Bounding box of an element on the panel (text is centred on x,y; sprites top-left). */
+/** Bounding box of an element on the panel (text and bars are centred on x,y; sprites top-left). */
 export function elementBox(el: FrameElement, sprites: Map<string, Bitmap>): Box {
   const k = sizeOf(el)
+  if (el.type === 'bar') {
+    const g = barGeometry(el.x, el.y, parseBar(el.barConfig), SAMPLE_BAR_PERMILLE)
+    return { x: g.left, y: g.top, w: g.width, h: g.height }
+  }
   if (el.type === 'sprite') {
     const s = sprites.get(el.value)
     return { x: el.x, y: el.y, w: (s?.width ?? 16) * k, h: (s?.height ?? 16) * k }
@@ -200,7 +208,15 @@ export function renderFrame(
     // Monochrome panels keep the fixed colour (Renderer.cpp)
     const rgb = toPanel(mono ? el.color || '#FFFFFF' : elementColor(el), mono)
     const k = sizeOf(el)
-    if (el.type === 'sprite') {
+    if (el.type === 'bar') {
+      const bar = parseBar(el.barConfig)
+      const track = bar.bg !== ''
+      // On a monochrome panel the track is an outline, lit whatever its colour
+      const trackRgb = mono ? MONO_ON : toPanel(bar.bg, false)
+      drawBar(barGeometry(el.x, el.y, bar, SAMPLE_BAR_PERMILLE), track, mono, (px, py, filled) =>
+        setPixel(c, px, py, filled ? rgb : trackRgb),
+      )
+    } else if (el.type === 'sprite') {
       const s = sprites.get(el.value)
       if (!s) continue
       for (let y = 0; y < s.height; y++)

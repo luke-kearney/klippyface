@@ -15,6 +15,7 @@ import { ElementInspector, FrameInspector, TYPE_META } from '@/components/editor
 import { SpriteThumb } from '@/components/SpriteThumb'
 import { useSpriteBitmaps, useSprites } from '@/hooks/queries'
 import { useSetDocument, type SetDocument } from '@/hooks/useSetDocument'
+import { BAR_DEFAULTS, stringifyBar } from '@/lib/bar'
 import { COMMON_DATA_KEYS } from '@/lib/render'
 import { groupByFolder } from '@/lib/sprite'
 import type { FrameElement } from '@/lib/types'
@@ -131,6 +132,7 @@ export function SetEditorPage() {
       x: el.x + 4,
       y: el.y + 4,
       size: el.size,
+      barConfig: el.barConfig,
     })
 
   const moveLayer = (el: FrameElement, dir: -1 | 1) => {
@@ -329,6 +331,21 @@ export function SetEditorPage() {
                 >
                   <TYPE_META.datavalue.icon /> Printer value
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="justify-start"
+                  onClick={() =>
+                    addElement({
+                      type: 'bar',
+                      value: 'print_stats.progress',
+                      barConfig: stringifyBar({ ...BAR_DEFAULTS, w: Math.max(8, Math.floor(profile.width * 0.6)) }),
+                    })
+                  }
+                  disabled={playing}
+                >
+                  <TYPE_META.bar.icon /> Bar
+                </Button>
               </div>
 
               <div className="grid gap-1.5">
@@ -430,6 +447,7 @@ export function SetEditorPage() {
                   count={elements.length}
                   spriteList={spriteList}
                   driverType={profile.driverType}
+                  panel={{ width: profile.width, height: profile.height }}
                   onChange={(patch) => doc.updateElement(frame.id, selected.id, patch)}
                   onMove={(dir) => moveLayer(selected, dir)}
                   onDuplicate={() => duplicateElement(selected)}

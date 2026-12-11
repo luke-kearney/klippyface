@@ -1,14 +1,16 @@
-import { ArrowDown, ArrowUp, Copy, Gauge, Image, Trash2, Type } from 'lucide-react'
+import { ArrowDown, ArrowUp, Copy, Gauge, Image, RectangleHorizontal, Trash2, Type } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
+import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { Field } from '@/components/common'
 import { useDataKeys } from '@/hooks/queries'
+import { parseBar, stringifyBar, type BarConfig } from '@/lib/bar'
 import { COMMON_DATA_KEYS, isMono, sampleValue } from '@/lib/render'
 import { groupByFolder } from '@/lib/sprite'
 import type { DataKey, Frame, FrameElement, Set, Sprite } from '@/lib/types'
@@ -18,6 +20,7 @@ export const TYPE_META = {
   text: { label: 'Text', icon: Type },
   sprite: { label: 'Sprite', icon: Image },
   datavalue: { label: 'Data value', icon: Gauge },
+  bar: { label: 'Bar', icon: RectangleHorizontal },
 } as const
 
 const SWATCHES = ['#FFFFFF', '#FF3B30', '#FF9500', '#FFCC00', '#34C759', '#00C7BE', '#007AFF', '#AF52DE']
@@ -138,12 +141,130 @@ const NumberInput = ({ value, onChange }: { value: number; onChange: (v: number)
   <Input type="number" value={value} onChange={(e) => onChange(parseInt(e.target.value) || 0)} className="font-mono" />
 )
 
+/** A bar's value, shape and track; its fill colour is the element's own. */
+function BarFields({
+  element,
+  onChange,
+  mono,
+  panel,
+}: {
+  element: FrameElement
+  onChange: (patch: Partial<FrameElement>) => void
+  mono: boolean
+  panel?: { width: number; height: number }
+}) {
+  const bar = parseBar(element.barConfig)
+  const set = (patch: Partial<BarConfig>) => onChange({ barConfig: stringifyBar({ ...bar, ...patch }) })
+
+  // An arc starts as a ring just inside the panel's edge
+  const setShape = (shape: BarConfig['shape']) => {
+    if (shape === bar.shape) return
+    if (shape === 'arc' && panel) {
+      const radius = Math.max(4, Math.floor(Math.min(panel.width, panel.height) / 2) - 1)
+      onChange({
+        x: Math.floor(panel.width / 2),
+        y: Math.floor(panel.height / 2),
+        barConfig: stringifyBar({ ...bar, shape, radius, thickness: Math.min(bar.thickness, radius) }),
+      })
+    } else {
+      set({ shape })
+    }
+  }
+
+  return (
+    <>
+      <Field label="Printer value" hint="Fills from 0 to 1, like print progress. Preview shows 42%.">
+        <DataKeySelect value={element.value} onChange={(value) => onChange({ value })} />
+      </Field>
+      <Field label="Shape">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          value={bar.shape}
+          onValueChange={(v) => v && setShape(v as BarConfig['shape'])}
+          className="w-full"
+        >
+          <ToggleGroupItem value="line" className="flex-1 text-xs">
+            Straight
+          </ToggleGroupItem>
+          <ToggleGroupItem value="arc" className="flex-1 text-xs">
+            Arc
+          </ToggleGroupItem>
+        </ToggleGroup>
+      </Field>
+      {bar.shape === 'line' ? (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Width">
+            <NumberInput value={bar.w} onChange={(w) => set({ w })} />
+          </Field>
+          <Field label="Height" hint="Taller than wide fills upwards.">
+            <NumberInput value={bar.h} onChange={(h) => set({ h })} />
+          </Field>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Radius">
+              <NumberInput value={bar.radius} onChange={(radius) => set({ radius })} />
+            </Field>
+            <Field label="Thickness">
+              <NumberInput value={bar.thickness} onChange={(thickness) => set({ thickness })} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Start °">
+              <NumberInput value={bar.start} onChange={(start) => set({ start })} />
+            </Field>
+            <Field label="End °">
+              <NumberInput value={bar.end} onChange={(end) => set({ end })} />
+            </Field>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Degrees clockwise from the top; 0 to 360 is a full ring. Fills from the start.
+          </p>
+        </>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Segments">
+          <NumberInput value={bar.segments} onChange={(segments) => set({ segments: Math.max(1, segments) })} />
+        </Field>
+        <Field label="Gap" hint={bar.shape === 'arc' ? 'Degrees between segments.' : 'Pixels between segments.'}>
+          <NumberInput value={bar.gap} onChange={(gap) => set({ gap: Math.max(0, gap) })} />
+        </Field>
+      </div>
+      <Field
+        label="Track"
+        hint={
+          mono ? 'The unfilled part. Monochrome panel: drawn as an outline.' : 'The unfilled part, in its own colour.'
+        }
+      >
+        <div className="flex items-center gap-2">
+          <Switch checked={bar.bg !== ''} onCheckedChange={(on) => set({ bg: on ? '#333333' : '' })} />
+          {bar.bg !== '' && !mono && (
+            <>
+              <input
+                type="color"
+                value={bar.bg}
+                onChange={(e) => set({ bg: e.target.value.toUpperCase() })}
+                className="size-9 shrink-0 cursor-pointer rounded-md border bg-transparent p-1"
+              />
+              <Input value={bar.bg} onChange={(e) => set({ bg: e.target.value })} className="font-mono" />
+            </>
+          )}
+        </div>
+      </Field>
+    </>
+  )
+}
+
 export function ElementInspector({
   element,
   index,
   count,
   spriteList,
   driverType,
+  panel,
   onChange,
   onMove,
   onDuplicate,
@@ -154,6 +275,8 @@ export function ElementInspector({
   count: number
   spriteList: Sprite[]
   driverType: string
+  /** The panel being edited for, so a new arc can ring it. */
+  panel?: { width: number; height: number }
   onChange: (patch: Partial<FrameElement>) => void
   onMove: (dir: -1 | 1) => void
   onDuplicate: () => void
@@ -213,26 +336,29 @@ export function ElementInspector({
           <DataKeySelect value={element.value} onChange={(value) => onChange({ value })} />
         </Field>
       )}
+      {element.type === 'bar' && <BarFields element={element} onChange={onChange} mono={isMono(driverType)} panel={panel} />}
 
-      <Field
-        label="Size"
-        hint={element.type === 'sprite' ? 'Each sprite pixel drawn as a size×size block.' : `Font scale: ${6 * (element.size || 1)}×${8 * (element.size || 1)}px per character.`}
-      >
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          size="sm"
-          value={String(element.size || 1)}
-          onValueChange={(v) => v && onChange({ size: +v })}
-          className="w-full"
+      {element.type !== 'bar' && (
+        <Field
+          label="Size"
+          hint={element.type === 'sprite' ? 'Each sprite pixel drawn as a size×size block.' : `Font scale: ${6 * (element.size || 1)}×${8 * (element.size || 1)}px per character.`}
         >
-          {[1, 2, 3, 4].map((n) => (
-            <ToggleGroupItem key={n} value={String(n)} className="flex-1 font-mono text-xs">
-              {n}×
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      </Field>
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            size="sm"
+            value={String(element.size || 1)}
+            onValueChange={(v) => v && onChange({ size: +v })}
+            className="w-full"
+          >
+            {[1, 2, 3, 4].map((n) => (
+              <ToggleGroupItem key={n} value={String(n)} className="flex-1 font-mono text-xs">
+                {n}×
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </Field>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <Field label="X">

@@ -135,7 +135,7 @@ export interface Frame {
   elements?: FrameElement[]
 }
 
-export type ElementType = 'text' | 'sprite' | 'datavalue'
+export type ElementType = 'text' | 'sprite' | 'datavalue' | 'bar'
 
 export interface FrameElement {
   id: string
@@ -151,6 +151,8 @@ export interface FrameElement {
   y: number
   /** Font scale for text/data values, pixel scale for sprites (1–8). */
   size: number
+  /** A bar's shape as JSON (see `BarConfig` in lib/bar.ts); '{}' for other elements. */
+  barConfig?: string
 }
 
 export interface Sprite {
