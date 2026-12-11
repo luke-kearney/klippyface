@@ -83,6 +83,24 @@ public class SpriteImageTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_sprite_given_a_size_is_sent_with_it()
+    {
+        var element = await _db.FrameElements.FirstAsync(e => e.Value == "photo", TestContext.Current.CancellationToken);
+        element.Width = 50;
+        element.Height = 40;
+        await _db.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var config = await new ConfigExportService(_db).ExportNodeConfigAsync(Mac);
+        var elements = JsonNode.Parse(config!.ToJsonString())!["library"]!["groups"]!["idle"]!["sets"]![0]!["frames"]![0]!["elements"]!.AsArray();
+
+        var photo = elements.Single(e => e!["value"]!.GetValue<string>() == "photo")!.AsObject();
+        Assert.Equal(50, photo["w"]!.GetValue<int>());
+        Assert.Equal(40, photo["h"]!.GetValue<int>());
+        // Left at its own size: nothing sent
+        Assert.False(elements.Single(e => e!["value"]!.GetValue<string>() == "dot")!.AsObject().ContainsKey("w"));
+    }
+
+    [Fact]
     public void The_version_follows_the_pixels()
     {
         var changed = (byte[])Picture.Clone();

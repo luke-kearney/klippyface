@@ -25,6 +25,16 @@ public class FrameElement
     public int Size { get; set; } = 1;
 
     /// <summary>
+    /// Size a sprite or image is drawn at, in pixels, when both are set; 0 leaves it
+    /// at its own size times <see cref="Size"/>. Other elements ignore them.
+    /// </summary>
+    public int Width { get; set; }
+    public int Height { get; set; }
+
+    /// <summary>The largest a sprite can be stretched to a side.</summary>
+    public const int MaxSide = 800;
+
+    /// <summary>
     /// A bar's shape as a JSON object, sent to nodes as the element's "bar": shape
     /// ("line" or "arc"), w and h, or radius, thickness, start and end, plus segments,
     /// gap and bg (the track colour). "{}" for other elements. See the API reference.

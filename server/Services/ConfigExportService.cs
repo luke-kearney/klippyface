@@ -107,6 +107,11 @@ public class ConfigExportService
                             ["size"] = element.Size,
                         };
                         if (element.ColorKey != "") elementJson["color_key"] = element.ColorKey;
+                        if (element.Width > 0 && element.Height > 0)
+                        {
+                            elementJson["w"] = element.Width;
+                            elementJson["h"] = element.Height;
+                        }
                         if (element.Type == FrameElement.BarType)
                         {
                             // Firmware before contract 2 draws an element it doesn't know as text
@@ -274,6 +279,11 @@ public class ConfigExportService
                             ["size"] = element.Size,
                         };
                         if (element.ColorKey != "") elementJson["color_key"] = element.ColorKey;
+                        if (element.Width > 0 && element.Height > 0)
+                        {
+                            elementJson["w"] = element.Width;
+                            elementJson["h"] = element.Height;
+                        }
                         if (element.Type == FrameElement.BarType)
                             elementJson["bar"] = FrameElement.ParseBarConfig(element.BarConfig);
                         elementsJson.Add(elementJson);
