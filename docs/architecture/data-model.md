@@ -146,6 +146,7 @@ CREATE TABLE sprites (
     description TEXT NOT NULL DEFAULT '',
     width       INTEGER NOT NULL,
     height      INTEGER NOT NULL,
+    format      TEXT NOT NULL DEFAULT '',          -- '' = 1-bit sprite; 'rgb565' = image (16-bit colour, optional mask); fixed at creation
     data_base64 TEXT NOT NULL,
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );

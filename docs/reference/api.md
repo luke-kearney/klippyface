@@ -10,7 +10,7 @@ stable: true
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| GET | `/api/config/node?mac={mac}&contract={n}` | **Main endpoint ESP32 calls.** Returns per-node config JSON. `contract` is the newest config the firmware reads (1 when left out, as firmware before 0.12.0 does): element types added since are left out, because firmware draws a type it doesn't know as text. 2 adds `bar` |
+| GET | `/api/config/node?mac={mac}&contract={n}` | **Main endpoint ESP32 calls.** Returns per-node config JSON. `contract` is the newest config the firmware reads (1 when left out, as firmware before 0.12.0 does): element types added since are left out, because firmware draws a type it doesn't know as text. 2 adds `bar`; from 3 an image sprite is a reference to fetch, below that it is sent as a dithered 1-bit sprite |
 | GET | `/api/config/library` | Returns full library (for web UI preview/edit) |
 
 ## Printer Endpoints
@@ -96,6 +96,7 @@ Writes to groups, sets, frames and elements are saved immediately but **do not**
 |--------|-------|-------------|
 | GET | `/api/sprites` | List all sprites |
 | POST | `/api/sprites` | Create (JSON: `id`, `label`, `folder`, `description`, `width`, `height`, `data_base64`). Image import and 1-bit thresholding happen in the Web UI |
+| GET | `/api/sprites/{id}/raw` | An image sprite's bytes, as nodes fetch them when a face draws it: width × height RGB565 pixels, little-endian, then a mask when some pixels are see-through (one bit a pixel, rows padded to whole bytes, leftmost pixel in the top bit, 1 = drawn). 404 for a 1-bit sprite. `?v=` is ignored; nodes add the version to get past caches |
 | GET | `/api/sprites/{id}` | Get sprite with base64 data |
 | PUT | `/api/sprites/{id}` | Update sprite (label, folder, description, size, pixels). Marks groups that draw it pending |
 | POST | `/api/sprites/{id}/rename` | Change the sprite id (`{ id }`). Repoints `sprite` frame elements. Returns `{ sprite, elements_updated }`. `400` bad id, `409` taken |
@@ -280,6 +281,8 @@ A `bar` element's `bar` object (kept on the server as the element's `bar_config`
 | `bg` | `#RRGGBB` colour of the unfilled part (the track). Left out: only the filled part is drawn. On a monochrome panel the track is a one-pixel outline instead | none |
 
 The value is rounded to thousandths and the fill to whole pixels, or whole degrees on an arc. A key that is missing or isn't a number draws an empty bar.
+
+A sprite is 1-bit (`format` left out or `""`), drawn in its element's colour, or an **image** (`format` `"rgb565"`): a coloured picture with on/off transparency, at most 480 pixels a side. A sprite's format is set when it is created and never changes. In a node's config an image has no `data`: `{ "width": 96, "height": 96, "format": "rgb565", "bytes": 19584, "version": 2320726201 }`. The node fetches `bytes` bytes from `/api/sprites/{id}/raw` the first time a face draws it and keeps them until it needs the room; `version` follows the pixels, so a changed picture is fetched again. On a monochrome panel an image is dithered to black and white. An image ignores its element's `color` and `color_key`.
 
 Any element can also have `color_key`: a data key whose value is a `#RRGGBB` colour (e.g. `spool.color`). On a colour panel the element is drawn in that colour, and redrawn when it changes; `color` is used while the key has no colour, on monochrome panels, and by firmware without colour keys. The key is sent to the node like a bound data key. Left out of the config when unset.
 

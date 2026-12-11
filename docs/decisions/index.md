@@ -613,3 +613,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** A new element type, a migration (`AddElementBarConfig`) and a new request parameter. An arc fills in whole degrees: 360 steps on a full ring, fewer on a short arc. Only 0–1 values fit; a temperature against its target needs a maximum, left for later. A display on firmware before 0.12.0 doesn't get bars at all, so a face that is only a bar shows blank there. New bar options go in the JSON object without another migration; firmware that doesn't know one ignores it. Future element types raise the contract number the same way.
 
 ---
+
+## 2026-12-11: Image sprites are fetched when a face needs them
+
+**Context:** Sprites were 1-bit, coloured by their element, so a face couldn't show a picture (#72). A full-screen 240×240 picture in the panel's 16-bit colour is 115 KB; every sprite travels in the config, which is parsed as one JSON document, and a node keeps every sprite its faces use.
+
+**Decision:** A second kind of sprite, an image (`Sprite.Format` `rgb565`): 16-bit colour, any size up to 480 a side, with on/off transparency as a 1-bit mask after the pixels. Images are imported in the browser, which scales, crops and converts them, so the server stores what the node will hold. A node's config only refers to an image, with its size and a version that follows its pixels (config contract 3). The firmware's `ImageStore` fetches the bytes the first time a face draws the image, on a task of its own, and keeps them until another image needs the room. Firmware before contract 3 gets the image dithered to a 1-bit sprite in its config; a monochrome panel dithers it when drawing. A sprite's format is fixed when it is created. A palette format, for hand-drawn colour art, was considered first and set aside: the request was photos.
+
+**Consequences:** Memory follows the faces on screen, not the library, and the config stays small. A face shows without its image for a moment the first time, and not at all while the server can't be reached and the image isn't already held: faces for a lost server or WiFi shouldn't rely on one. Images don't survive a reboot; caching them in flash is left for later. A board without PSRAM is limited to about 40 KB of images, a picture of roughly 140×140. The pixel editor stays 1-bit: an image can be replaced, not edited. Drawing goes pixel by pixel through the driver, which is fine into a frame buffer and slow straight to a panel; a faster path can come if it's needed.
+
+---

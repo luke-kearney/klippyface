@@ -158,6 +158,7 @@ xTaskCreatePinnedToCore(
 | 8 | `wifiTask` |
 | 6 | `serverClientTask` |
 | 5 | `captivePortalTask` |
+| 4 | `imageTask` |
 
 **Inter-task communication:**
 - Use **Event Groups** for signalling state changes (WiFi up/down, config ready). Document bit assignments.
@@ -189,6 +190,7 @@ xTaskCreatePinnedToCore(
 | `[GFX]` | `GfxDriver` (HX8347D, ST7789, GC9A01) |
 | `[CONFIG]` | `ConfigFetcher`, `ConfigDeserializer` |
 | `[SRVCLIENT]` | `ServerClient` |
+| `[IMAGE]` | `ImageStore` (image sprites fetched on demand) |
 | `[ENGINE]` | `AnimationEngine` |
 | `[PORTAL]` | `CaptivePortal` |
 

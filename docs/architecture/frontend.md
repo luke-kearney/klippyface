@@ -79,7 +79,8 @@ Edits are applied locally first and saved in the background (`useSetDocument`, 3
 | `#/groups` | Groups with animated thumbnails, in folders (drag between them), with a search box and a filter by the display they're drawn for |
 | `#/groups/{id}` | Sets in a group |
 | `#/groups/{gid}/sets/{sid}` | Set editor |
-| `#/sprites` | Sprite library: folder sections (drag cards between them), search |
+| `#/sprites` | Sprite library: folder sections (drag cards between them), search. 1-bit sprites only |
+| `#/images` | Image sprites: import a picture (scale, crop or fit, dither, PNG transparency kept), edit, replace, delete. `lib/image.ts` converts to the display's 16-bit colour, so the preview is what the panel draws |
 | `#/sprites/{id}` | Pixel editor; folder, description and ID rename; mirror lines and a reference sprite overlay in the side panel |
 | `#/presets` | Presets |
 | `#/printers` | One section per printer (default first): name, Moonraker host/port/TLS/API key, status, subscribed objects, live values (opened on demand); add and delete printers. `#/printer` redirects here |

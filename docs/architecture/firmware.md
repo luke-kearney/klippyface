@@ -273,6 +273,8 @@ to the companion server, replacing the old 5-minute HTTP polling:
 
 ## Server Discovery (ServerDiscovery)
 
+`src/comms/ImageStore.h/.cpp` holds image sprites. They aren't in the config: the renderer asks for one with `acquire()` when a face draws it, and gets nothing the first time. `imageTask` (core 0, priority 4) fetches it from `/api/sprites/<id>/raw` into memory, PSRAM when the board has it, and bumps a generation counter that makes the display task redraw. Images may take half the spare PSRAM up to 1 MB, or 40 KB on a board without any; when a new one doesn't fit, the one drawn longest ago goes, never one drawn in the last 3 s. A failed fetch is retried after 15 s while a face still wants it. The store is locked from `acquire()` to `release()`, so an image can't be dropped mid-draw. `Renderer.cpp` draws pixel by pixel through the driver, skipping see-through pixels and honouring the element's size; a monochrome panel gets a 4×4 ordered dither of the brightness, the same table the server and the web editor use.
+
 `src/comms/ServerDiscovery.h/.cpp` finds the server over mDNS (`_klippyface._tcp`, see the API reference's Discovery section) with the core's `ESPmDNS`; the node announces itself as `klippyface-<last 6 MAC hex>.local`. A lookup blocks for up to ~3 s and takes the first answer with an IPv4 address, reading `tls` from TXT. `serverClientTask` uses it in two places:
 
 - **No saved address** (left blank in the setup portal): look every 5 s until a server answers, then connect.
