@@ -55,6 +55,10 @@ public static class NodesApi
             if (existing is not null)
                 return Results.Conflict($"Node with MAC {mac} already exists");
 
+            if (node.PrinterId == "") node.PrinterId = null;
+            if (node.PrinterId is not null && !await db.Printers.AnyAsync(p => p.Id == node.PrinterId))
+                return Results.BadRequest($"Unknown printer {node.PrinterId}");
+
             node.Id = Guid.NewGuid().ToString();
             node.Status = NodeStatus.Accepted;
             node.CreatedAt = DateTime.UtcNow;
@@ -75,10 +79,14 @@ public static class NodesApi
             return Results.Ok(node);
         });
 
-        nodes.MapPut("/{id}", async (KlippyfaceDbContext db, string id, NodeUpdate input, NodePublisher publisher) =>
+        nodes.MapPut("/{id}", async (KlippyfaceDbContext db, string id, NodeUpdate input, NodePublisher publisher,
+            NodeStateRelay relay) =>
         {
             var node = await db.Nodes.FindAsync(id);
             if (node is null) return Results.NotFound();
+            var printerId = input.PrinterId == "" ? null : input.PrinterId ?? node.PrinterId;
+            if (printerId is not null && printerId != node.PrinterId && !await db.Printers.AnyAsync(p => p.Id == printerId))
+                return Results.BadRequest($"Unknown printer {printerId}");
             if (input.SleepAfterSeconds is < 0 or > NodeUpdate.MaxSleepAfterSeconds)
                 return Results.BadRequest($"sleep_after_seconds must be 0 (never) to {NodeUpdate.MaxSleepAfterSeconds}");
             if (input.Brightness is < 0 or > 100)
@@ -99,7 +107,11 @@ public static class NodesApi
                 || (input.SleepBrightness is { } sb && sb != node.SleepBrightness);
             node.SleepMode = input.SleepMode ?? node.SleepMode;
             node.SleepBrightness = input.SleepBrightness ?? node.SleepBrightness;
+            var printerChanged = printerId != node.PrinterId;
+            node.PrinterId = printerId;
             await db.SaveChangesAsync();
+            // The printer isn't part of the config: the node just gets the other printer's state
+            if (printerChanged) await relay.ResyncAsync(node.MacAddress);
             // Sleep and brightness settings are part of the node's config; names aren't
             if (sleepChanged || brightnessChanged || sleepStyleChanged) await publisher.RefreshNodeAsync(id);
             return Results.Ok(node);
@@ -116,6 +128,14 @@ public static class NodesApi
             else if (input.PresetId == "") preset = null;
             else if (BoardPresets.Find(input.PresetId) is { } p) preset = p;
             else return Results.BadRequest($"Unknown board preset {input.PresetId}");
+
+            if (!string.IsNullOrEmpty(input.PrinterId))
+            {
+                if (!await db.Printers.AnyAsync(p => p.Id == input.PrinterId))
+                    return Results.BadRequest($"Unknown printer {input.PrinterId}");
+                // Accepting sends refresh_config; the node's next hello picks up the printer
+                node.PrinterId = input.PrinterId;
+            }
 
             await registry.AcceptAsync(node, input.FriendlyName, preset);
             return Results.Ok(node);

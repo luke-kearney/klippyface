@@ -64,12 +64,12 @@ stable: true
   6. Server registers node as online; ESP32 sends `heartbeat` every 30s
   7. DisplayManager on ESP32 creates DisplayDriver instances for each physical display
   8. DisplayManager creates AnimationEngine per display, each with its own trigger→group mapping
-  9. The server holds the one Moonraker WebSocket (settings on the Printer page): subscribes to print_stats, virtual_sdcard, display_status, toolhead, heater_bed and extruder*, and merges the change-only updates
- 10. On each hello the server sends the node `moonraker_status` and a full `state` with only the keys its faces bind to (+ `klippyface.state`); after that, only changed keys
+  9. The server holds one Moonraker WebSocket per printer (Printers page): each subscribes to print_stats, virtual_sdcard, display_status, toolhead, heater_bed and extruder*, and merges the change-only updates into that printer's state
+ 10. Each node follows one printer (picked on its page; otherwise the default, oldest printer). On each hello the server sends the node that printer's `moonraker_status` and a full `state` with only the keys its faces bind to (+ `klippyface.state`); after that, only changed keys
  11. The node fires `state:<klippyface.state>` triggers (idle, busy, heating, printing, paused, complete, cancelled, error — worked out by the server); DisplayManager fans them out to all AnimationEngines
  12. Each engine selects the right group/set/frame based on its triggers
  13. Renderer draws frames to each display's driver, resolving data values from the relayed state
- 14. Klipper macros can send: RESPOND MSG="display:node=printer_face group=celebration set=win" → the server sends `display_cmd` to that node (all nodes if `node=` is left out)
+ 14. Klipper macros can send: RESPOND MSG="display:node=printer_face group=celebration set=win" → the server sends `display_cmd` to that node (to every node following that printer if `node=` is left out)
  15. Admin edits in the Web UI are saved immediately but published in batches (Sync now, 30 s after the last edit, or by the server after 60 s idle). A publish bumps `LastConfigVersion` and pushes `refresh_config` via WS (at most one per node per 5 s) → node fetches and re-applies in seconds
 ```
 
@@ -77,7 +77,8 @@ stable: true
 
 | Term | What it is | Example |
 |------|-----------|---------|
-| **Node** | One ESP32 device. Identified by MAC. Has friendly name + description. | `printer_face` |
+| **Printer** | A Moonraker instance the server connects to. The oldest is the default. | `Voron` |
+| **Node** | One ESP32 device. Identified by MAC. Has friendly name + description, and follows one printer. | `printer_face` |
 | **Display** | A physical screen attached to a node. Has type, bus config, resolution. | `SH1106 @ 0x3C, 128×64` |
 | **Assignment** | Links a display to content: which groups to show for which printer events. | `trigger:printing → group:printing_faces` |
 | **Library** | Shared pool of all Groups, Sets, Frames, Sprites. Created once, used by many nodes. | |

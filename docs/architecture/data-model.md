@@ -9,9 +9,9 @@ stable: true
 ## Entity Relationship Diagram
 
 ```
-nodes ──→ node_displays ──→ assignments
-  │                            │
-  └── node_presets ────── presets
+printers ←── nodes ──→ node_displays ──→ assignments
+                │                            │
+                └── node_presets ────── presets
 
 groups ──→ sets ──→ frames ──→ frame_elements
                                    │
@@ -37,6 +37,7 @@ CREATE TABLE nodes (
     sleep_mode      TEXT NOT NULL DEFAULT 'off',         -- asleep: 'off' or 'dim'
     sleep_brightness INTEGER NOT NULL DEFAULT 5,         -- % a sleeping screen dims to in 'dim' mode
     brightness      INTEGER NOT NULL DEFAULT 100,        -- % for every screen on the node
+    printer_id      TEXT REFERENCES printers(id) ON DELETE SET NULL, -- printer it shows; NULL = the default (oldest) printer
     created_at          TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at          TEXT NOT NULL DEFAULT (datetime('now'))
 );
@@ -167,17 +168,19 @@ CREATE TABLE node_presets (
 );
 ```
 
-### Moonraker Settings
+### Printers
 
-One row (`id` 1) for the server's Moonraker connection; no row, or an empty `host`, means not set up yet.
+One row per Moonraker instance the server connects to. The oldest (`CreatedAt`, then `Id`) is the default printer, followed by nodes with no `printer_id`. An empty `Host` means not set up yet. The `AddPrinters` migration turned the old single `MoonrakerSettings` row into a printer named "Printer".
 
 ```sql
-CREATE TABLE MoonrakerSettings (
-    Id          INTEGER PRIMARY KEY,
+CREATE TABLE Printers (
+    Id          TEXT PRIMARY KEY,
+    Name        TEXT NOT NULL,
     Host        TEXT NOT NULL,
     Port        INTEGER NOT NULL,           -- 7125 by default
     UseTls      INTEGER NOT NULL,           -- wss:// when 1
     ApiKey      TEXT NOT NULL,              -- sent as X-Api-Key; '' = none
+    CreatedAt   TEXT NOT NULL,
     UpdatedAt   TEXT NOT NULL
 );
 ```

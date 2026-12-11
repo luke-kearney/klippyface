@@ -22,7 +22,7 @@ dotnet run --project tools/FakeMoonraker -- --profile quad --scenario toolchange
 | `--speed` | `1` | replay speed multiplier |
 | `--loop` | `true` | start the replay again when it ends |
 
-To use it, set the Moonraker host on the server's **Printer** page to this machine (`127.0.0.1` if the server runs here too) and port `7125`.
+To use it, add a printer on the server's **Printers** page with this machine as the host (`127.0.0.1` if the server runs here too) and port `7125`. For several printers, run more fakes on other ports (`--port 7126 --profile quad`) and add each one.
 
 ## Profiles
 

@@ -65,19 +65,25 @@ export type ElementInput = Omit<FrameElement, 'id' | 'frameId'>
 export type SpriteInput = Pick<Sprite, 'id' | 'label' | 'folder' | 'description' | 'width' | 'height' | 'dataBase64'>
 export type PresetInput = Pick<Preset, 'id' | 'label' | 'conditionsJson' | 'overridesJson'>
 
-export type MoonrakerState = 'NotConfigured' | 'Connecting' | 'KlippyNotReady' | 'Ready' | 'Disconnected'
+export type MoonrakerState = 'NotConfigured' | 'Connecting' | 'KlippyNotReady' | 'Ready' | 'KlippyShutdown' | 'Disconnected'
 
-/** The server's Moonraker connection: saved settings plus live status. */
-export interface MoonrakerInfo {
+/** A Moonraker connection of the server's: saved settings plus live status. */
+export interface Printer {
+  id: string
+  name: string
   host: string
   port: number
   useTls: boolean
   hasApiKey: boolean
+  /** The oldest printer: nodes that haven't picked one follow it. */
+  isDefault: boolean
+  /** Nodes that picked this printer (nodes following the default aren't counted). */
+  nodes: number
   status: { state: MoonrakerState; detail?: string; connected: boolean; objects: string[] }
 }
 
 /** `apiKey`: undefined keeps the saved key, '' clears it. */
-export type MoonrakerInput = Pick<MoonrakerInfo, 'host' | 'port' | 'useTls'> & { apiKey?: string }
+export type PrinterInput = Pick<Printer, 'name' | 'host' | 'port' | 'useTls'> & { apiKey?: string }
 
 export const api = {
   // Nodes
@@ -87,17 +93,25 @@ export const api = {
   /** Everything but the name and description is left as it is when omitted. */
   updateNode: (
     id: string,
-    d: Pick<Node, 'friendlyName' | 'description'> & Partial<Pick<Node, 'sleepAfterSeconds' | 'brightness' | 'sleepMode' | 'sleepBrightness'>>,
+    d: Pick<Node, 'friendlyName' | 'description'> &
+      Partial<Pick<Node, 'sleepAfterSeconds' | 'brightness' | 'sleepMode' | 'sleepBrightness'>> & {
+        /** '' follows the default printer. */
+        printerId?: string
+      },
   ) => put<Node>(`/api/nodes/${id}`, d),
   /** Rejecting a pending node is deleting it; if it's still on, it comes back as pending. */
   deleteNode: (id: string) => del(`/api/nodes/${id}`),
-  /** `presetId`: a board preset to add as its display, '' for none, omitted for the board's only preset. */
-  acceptNode: (id: string, d: { friendlyName?: string; presetId?: string }) => post<Node>(`/api/nodes/${id}/accept`, d),
+  /**
+   * `presetId`: a board preset to add as its display, '' for none, omitted for the board's only preset.
+   * `printerId`: the printer it follows; omitted or '' for the default.
+   */
+  acceptNode: (id: string, d: { friendlyName?: string; presetId?: string; printerId?: string }) =>
+    post<Node>(`/api/nodes/${id}/accept`, d),
   clearPendingNodes: () => request<{ removed: number }>('DELETE', '/api/nodes/pending'),
   getVersion: () => get<ServerVersion>('/api/version'),
   getBoardPresets: () => get<BoardPreset[]>('/api/boards/presets'),
-  /** Data keys for the editor: the common ones, plus per-tool keys on multi-tool printers. */
-  getDataKeys: () => get<DataKey[]>('/api/moonraker/data-keys'),
+  /** Data keys for the editor: the common ones, plus every printer's per-tool and filament keys. */
+  getDataKeys: () => get<DataKey[]>('/api/printers/data-keys'),
 
   // Displays
   createDisplay: (nodeId: string, d: DisplayInput) => post<NodeDisplay>(`/api/nodes/${nodeId}/displays`, d),
@@ -154,12 +168,15 @@ export const api = {
   renameSprite: (id: string, newId: string) =>
     post<{ sprite: Sprite; elementsUpdated: number }>(`/api/sprites/${id}/rename`, { id: newId }),
 
-  // Moonraker (the server's printer connection)
-  getMoonraker: () => get<MoonrakerInfo>('/api/moonraker'),
-  updateMoonraker: (d: MoonrakerInput) => put<MoonrakerInfo>('/api/moonraker', d),
-  /** Current printer values by data key. Fetched raw: keys like "extruder.temperature" must not be camel-cased. */
-  getPrinterState: async () => {
-    const res = await fetch('/api/moonraker/state')
+  // Printers (the server's Moonraker connections)
+  getPrinters: () => get<Printer[]>('/api/printers'),
+  createPrinter: (d: PrinterInput) => post<Printer>('/api/printers', d),
+  updatePrinter: (id: string, d: PrinterInput) => put<Printer>(`/api/printers/${id}`, d),
+  /** Nodes that picked it follow the default printer from then on. */
+  deletePrinter: (id: string) => del(`/api/printers/${id}`),
+  /** A printer's current values by data key. Fetched raw: keys like "extruder.temperature" must not be camel-cased. */
+  getPrinterState: async (id: string) => {
+    const res = await fetch(`/api/printers/${encodeURIComponent(id)}/state`)
     if (!res.ok) throw new ApiError(res.status, `${res.status} ${res.statusText}`)
     return (await res.json()) as Record<string, unknown>
   },

@@ -33,7 +33,7 @@ server/
 │   ├── Sprite.cs
 │   ├── Preset.cs
 │   ├── NodePreset.cs
-│   └── MoonrakerSettings.cs      # Single row: Moonraker host, port, TLS, API key
+│   └── Printer.cs                # A Moonraker instance: name, host, port, TLS, API key; the oldest is the default
 ├── Api/
 │   ├── ConfigApi.cs              # GET /api/config/node?mac=...
 │   ├── NodesApi.cs               # CRUD nodes + displays + assignments, accept / clear pending, node WebSocket
@@ -43,7 +43,7 @@ server/
 │   ├── SpritesApi.cs             # CRUD sprites + rename (images are converted in the Web UI)
 │   ├── RenameRequest.cs          # Body + id validation for the rename endpoints
 │   ├── PresetsApi.cs             # CRUD presets
-│   └── MoonrakerApi.cs           # Moonraker settings + status, live printer values
+│   └── PrintersApi.cs            # CRUD printers + status, live values per printer, editor data keys
 └── Services/
     ├── ConfigExportService.cs    # Assemble per-node config JSON
     ├── StarterPackService.cs     # Import starter faces (base + sized packs), default display assignment
@@ -59,24 +59,26 @@ server/
     │   ├── ReleaseVersion.cs         # Pure: X.Y.Z from "v0.9.0" / "0.9.0+g1a2b3c4" / "0.9.0-dev.sha", comparison, this server's version
     │   └── UpdateChecker.cs          # Hosted: daily look at GitHub's latest release (Klippyface:UpdateCheck:Enabled)
     └── Moonraker/
-        ├── MoonrakerService.cs       # Background: the one Moonraker connection (list, subscribe, resubscribe, reconnect)
+        ├── PrinterManager.cs         # Hosted: a MoonrakerService + PrinterStateStore per printer; default printer, add/remove
+        ├── MoonrakerService.cs       # One printer's Moonraker connection (list, subscribe, resubscribe, reconnect)
         ├── MoonrakerRpcClient.cs     # JSON-RPC over WebSocket: requests ↔ replies, notifications in order
         ├── PrinterStateStore.cs      # Printer state flattened to data keys; merges change-only updates, derived keys
-        ├── NodeStateRelay.cs         # Sends each node its bound keys (full on hello, then changes), routes display commands
+        ├── NodeStateRelay.cs         # Sends each node its printer's bound keys (full on hello, then changes), routes display commands
         ├── DisplayCommand.cs         # Parses RESPOND "display:node=… group=…" lines
-        └── DbMoonrakerSettingsProvider.cs
+        └── DbMoonrakerSettingsProvider.cs # One printer's settings, read fresh on every (re)connect
 ```
 
 ## Printer State Relay
 
-The server, not the nodes, talks to Moonraker:
+The server, not the nodes, talks to Moonraker, once per printer:
 
-- `MoonrakerService` connects to `ws://host:port/websocket` (settings from the `MoonrakerSettings` row, edited on the Printer page; saving reconnects). It calls `printer.objects.list`, subscribes to `print_stats`, `virtual_sdcard`, `display_status`, `toolhead`, `idle_timeout`, `webhooks`, `heater_bed` and every `extruder*`, and keeps reading notifications. A `503` or `notify_klippy_disconnected` means Klipper isn't ready: it waits for `notify_klippy_ready` (retrying every 5 s) and subscribes again. A Klipper shutdown (`notify_klippy_shutdown`, or `server.info` saying `shutdown` when objects can't be read) is `KlippyShutdown`: still connected, with `webhooks.state` = `shutdown` so nodes show `error`. A dropped connection retries after 2, 5, 10, then every 30 s.
+- `PrinterManager` (hosted) starts a `MoonrakerService` with its own `PrinterStateStore` for every row in `Printers`, and starts or stops one when a printer is added or deleted on the Printers page. Each connection's events reach `NodeStateRelay` (`IPrinterEvents`) tagged with the printer id. The oldest printer is the default: `Resolve(printerId)` gives a node's own printer if it still exists, else the default. Log lines name the printer.
+- `MoonrakerService` connects to `ws://host:port/websocket` (settings from its `Printers` row; saving reconnects). It calls `printer.objects.list`, subscribes to `print_stats`, `virtual_sdcard`, `display_status`, `toolhead`, `idle_timeout`, `webhooks`, `heater_bed` and every `extruder*`, and keeps reading notifications. A `503` or `notify_klippy_disconnected` means Klipper isn't ready: it waits for `notify_klippy_ready` (retrying every 5 s) and subscribes again. A Klipper shutdown (`notify_klippy_shutdown`, or `server.info` saying `shutdown` when objects can't be read) is `KlippyShutdown`: still connected, with `webhooks.state` = `shutdown` so nodes show `error`. A dropped connection retries after 2, 5, 10, then every 30 s.
 - `PrinterStateStore` flattens the status to keys like `extruder.temperature` and merges each update, returning only what changed. It derives `print_stats.progress` from `display_status.progress`, falling back to `virtual_sdcard.progress`, because Klipper's `print_stats` has no progress field but faces have always bound to that key. It also derives `klippyface.state` (`PrinterStateStore.DisplayState`): error, heating, printing, paused, heating (a heater warming up outside a print), complete/cancelled until dismissed (`idle_timeout` goes `Idle` or the motors are turned off; it stays dismissed until `print_stats.state` changes), busy, idle — see the API reference's Printer States. `klippyface.tool` (`T0`…) and `klippyface.nozzle.temperature`/`.target` follow `toolhead.extruder`, so faces show the active tool on multi-tool printers.
 - `SpoolmanTracker` reads the filament loaded through Moonraker's `[spoolman]` component: `server.spoolman.get_spool_id`, then the spool's details through `server.spoolman.proxy` (`GET /v1/spool/{id}`), cached by id, into `spool.*` keys (`PrinterStateStore.ReplaceSource`, so a Klipper resubscribe doesn't wipe them). Each tool's spool comes from the `spool_id` variable of its `T<n>` macro (the server subscribes to `gcode_macro T<n>` objects for this) and becomes `spool.tool<n>.*`. It re-reads on `notify_active_spool_set`, a tool's `spool_id` changing, `notify_spoolman_status_changed`, and every 60 s for the remaining weight. Without `[spoolman]` (`Method not found`) it switches off for the session; with Spoolman down it keeps the last details it had.
-- `DataKeyCatalog` builds the editor's data key list (`GET /api/moonraker/data-keys`): the common keys, plus a key per tool when Moonraker reports more than one extruder.
-- `NodeStateRelay` works out a node's keys on every hello: the `datavalue` elements in every group its displays' default group and triggers point at, plus `klippyface.state`. Nodes re-announce after applying a config, so this follows config changes. On hello it sends `moonraker_status` and a full `state`; each change goes only to nodes that bind a changed key. One publish runs at a time, so a snapshot and a change can't arrive out of order.
-- `RESPOND MSG="display:…"` console lines become `display_cmd` messages for the node named by `node=` (name, MAC or id), or every connected node.
+- `DataKeyCatalog` builds the editor's data key list (`GET /api/printers/data-keys`): the common keys, plus a key per tool when a printer has more than one extruder. With several printers it's every printer's keys, each once (`Merge`), since faces are shared.
+- `NodeStateRelay` works out a node's keys and printer on every hello: the `datavalue` elements in every group its displays' default group and triggers point at, plus `klippyface.state`, and `Node.PrinterId` resolved through `PrinterManager`. Nodes re-announce after applying a config, so this follows config changes. On hello it sends that printer's `moonraker_status` and a full `state`; each change goes only to nodes following that printer that bind a changed key. `ResyncAsync` repeats the hello's sends when a node's printer changes (no config push needed) and, for every node, when a printer is added or deleted. One publish runs at a time, so a snapshot and a change can't arrive out of order. Events from a printer that's been removed are dropped.
+- `RESPOND MSG="display:…"` console lines become `display_cmd` messages for the node named by `node=` (name, MAC or id, whichever printer it follows), or every connected node following the printer that printed the line.
 
 ## Key Config
 

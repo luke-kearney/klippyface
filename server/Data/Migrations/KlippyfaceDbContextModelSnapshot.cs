@@ -162,34 +162,6 @@ namespace Klippyface.Server.Data.Migrations
                     b.ToTable("Groups");
                 });
 
-            modelBuilder.Entity("Klippyface.Server.Models.MoonrakerSettings", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("ApiKey")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Host")
-                        .IsRequired()
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("Port")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTime>("UpdatedAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("UseTls")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("MoonrakerSettings");
-                });
-
             modelBuilder.Entity("Klippyface.Server.Models.Node", b =>
                 {
                     b.Property<string>("Id")
@@ -227,6 +199,9 @@ namespace Klippyface.Server.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PrinterId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("SleepAfterSeconds")
                         .HasColumnType("INTEGER");
 
@@ -248,6 +223,8 @@ namespace Klippyface.Server.Data.Migrations
 
                     b.HasIndex("MacAddress")
                         .IsUnique();
+
+                    b.HasIndex("PrinterId");
 
                     b.ToTable("Nodes");
                 });
@@ -340,6 +317,40 @@ namespace Klippyface.Server.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Presets");
+                });
+
+            modelBuilder.Entity("Klippyface.Server.Models.Printer", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ApiKey")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Host")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Port")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("UseTls")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Printers");
                 });
 
             modelBuilder.Entity("Klippyface.Server.Models.Set", b =>
@@ -456,6 +467,16 @@ namespace Klippyface.Server.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Frame");
+                });
+
+            modelBuilder.Entity("Klippyface.Server.Models.Node", b =>
+                {
+                    b.HasOne("Klippyface.Server.Models.Printer", "Printer")
+                        .WithMany()
+                        .HasForeignKey("PrinterId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Printer");
                 });
 
             modelBuilder.Entity("Klippyface.Server.Models.NodeDisplay", b =>

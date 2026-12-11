@@ -8,7 +8,7 @@ import { KlippyfaceMark, KlippyfaceWordmark } from '@/components/Logo'
 
 const NAV = [
   { to: '/nodes', label: 'Nodes', icon: Cpu },
-  { to: '/printer', label: 'Printer', icon: Printer },
+  { to: '/printers', label: 'Printers', icon: Printer },
   { section: 'Library' },
   { to: '/groups', label: 'Groups', icon: Layers },
   { to: '/sprites', label: 'Sprites', icon: Image },
@@ -123,7 +123,8 @@ export function AppLayout() {
             </NavLink>
           ))}
         </nav>
-        <main className="min-h-0 flex-1 overflow-y-auto">
+        {/* relative: keeps Radix's hidden absolute form inputs inside this scroll area */}
+        <main className="relative min-h-0 flex-1 overflow-y-auto">
           <Outlet />
         </main>
       </div>

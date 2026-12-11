@@ -38,6 +38,18 @@ public static class DataKeyCatalog
         ("remaining_weight", "remaining"),
     ];
 
+    /// <summary>
+    /// Every printer's keys in one list, each key once. Printers with more tools go
+    /// first so their labels ("Nozzle temp (active tool)") win. With no printers, the
+    /// common keys.
+    /// </summary>
+    public static IReadOnlyList<DataKey> Merge(IEnumerable<IReadOnlyList<DataKey>> catalogs)
+    {
+        var all = catalogs.OrderByDescending(c => c.Count).ToList();
+        if (all.Count == 0) all.Add(Build([], new Dictionary<string, JsonNode?>(), spoolman: false));
+        return all.SelectMany(c => c).DistinctBy(k => k.Key).ToList();
+    }
+
     public static IReadOnlyList<DataKey> Build(IReadOnlyList<string> objects, IReadOnlyDictionary<string, JsonNode?> values,
                                                bool spoolman)
     {
