@@ -1,5 +1,7 @@
 #include "ConfigFetcher.h"
 
+#include "engine/ConfigHealth.h"
+
 #include <HTTPClient.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -47,24 +49,39 @@ String ConfigFetcher::fetchConfig(const String& host, uint16_t port,
     }
     if (!begun) {
         Serial.printf("[%s] Bad config URL\n", TAG);
+        ConfigHealth::fail("fetch: bad address");
         return "";
     }
 
+    char reason[ConfigHealth::REASON_LEN];
     int httpCode = http.GET();
     if (httpCode <= 0) {
         Serial.printf("[%s] HTTP GET failed: %s\n", TAG, http.errorToString(httpCode).c_str());
+        snprintf(reason, sizeof(reason), "fetch: %s", http.errorToString(httpCode).c_str());
+        ConfigHealth::fail(reason);
         http.end();
         return "";
     }
 
     if (httpCode != 200) {
         Serial.printf("[%s] HTTP %d — unexpected status\n", TAG, httpCode);
+        snprintf(reason, sizeof(reason), "fetch: HTTP %d", httpCode);
+        ConfigHealth::fail(reason);
         http.end();
         return "";
     }
 
+    int size = http.getSize();
     String body = http.getString();
     Serial.printf("[%s] HTTP 200 (%u bytes)\n", TAG, (unsigned)body.length());
     http.end();
+    // An empty body for a config with a length: there was no room for it. A board
+    // without PSRAM can't hold a string over 64 KB at all.
+    if (body.length() == 0 && size > 0) {
+        snprintf(reason, sizeof(reason), "too large: %d bytes", size);
+        ConfigHealth::fail(reason);
+    } else if (body.length() == 0) {
+        ConfigHealth::fail("fetch: empty reply");
+    }
     return body;
 }

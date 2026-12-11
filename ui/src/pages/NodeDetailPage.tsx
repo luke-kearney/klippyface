@@ -15,6 +15,7 @@ import {
   Field,
   FirmwareUpdateBadge,
   ChipTemp,
+  configErrorText,
   NodeMemory,
   Loading,
   Page,
@@ -73,6 +74,7 @@ export function NodeDetailPage() {
                 {' '}· <ChipTemp node={node} />
               </>
             )}
+            {node.configBytes != null && <> · faces {Math.max(1, Math.round(node.configBytes / 1024))} KB</>}
             {node.memory && (
               <>
                 {' '}· <NodeMemory node={node} />
@@ -92,6 +94,30 @@ export function NodeDetailPage() {
           </ConfirmDelete>
         }
       />
+
+      {node.configError && (
+        <div role="alert" className="mb-6 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm">
+          <div className="font-medium text-destructive">This display couldn't load its latest config</div>
+          <p className="mt-1 text-muted-foreground">
+            It reported that {configErrorText(node.configError)}. It is still showing the previous config, so changes made
+            since then, such as assignments and brightness, haven't taken effect.
+          </p>
+        </div>
+      )}
+      {node.configWarning && (
+        <div
+          role="alert"
+          className={cn(
+            'mb-6 rounded-lg border px-4 py-3 text-sm',
+            node.configWarning.level === 'error' ? 'border-destructive/40 bg-destructive/10' : 'border-amber-500/40 bg-amber-500/10',
+          )}
+        >
+          <div className={cn('font-medium', node.configWarning.level === 'error' ? 'text-destructive' : 'text-amber-500')}>
+            {node.configWarning.level === 'error' ? 'Too much for this board' : 'A lot for this board'}
+          </div>
+          <p className="mt-1 text-muted-foreground">{node.configWarning.message}</p>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
         <NodeDetailsCard node={node} />

@@ -56,6 +56,8 @@ private:
     bool _fetchPending = false;
 
     unsigned long _lastHeartbeat = 0;
+    // ConfigHealth::version() as last told to the server
+    uint32_t _configHealthSent = 0;
     unsigned long _lastOnline = 0;
     static const unsigned long HEARTBEAT_INTERVAL = 30000;
 

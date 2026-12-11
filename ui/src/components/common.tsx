@@ -204,6 +204,28 @@ export function OnlineBadge({ online }: { online: boolean }) {
   )
 }
 
+/** The node's own short reason for not loading a config, in words. */
+export function configErrorText(reason: string): string {
+  const [kind, detail = ''] = reason.split(/:\s*/, 2)
+  if (kind === 'too large') return `the config is too large for its memory (${detail})`
+  if (kind === 'parse') return `it couldn't read the config (${detail})`
+  if (kind === 'fetch') return `it couldn't download the config (${detail})`
+  return reason
+}
+
+/** Shown on a node whose last config didn't load: it is still showing the one before. */
+export function ConfigErrorBadge({ node }: { node: Pick<Node, 'configError'> }) {
+  if (!node.configError) return null
+  return (
+    <span
+      className="inline-flex items-center gap-1.5 rounded-full border border-destructive/40 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
+      title={`This display couldn't load its latest config: ${configErrorText(node.configError)}. It is still showing the previous one.`}
+    >
+      Config not loaded
+    </span>
+  )
+}
+
 export const FLASHER_URL = 'https://luke-kearney.github.io/klippyface/'
 
 /**

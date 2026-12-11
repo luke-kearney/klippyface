@@ -57,3 +57,6 @@ server/wwwroot/
 
 # TypeScript incremental build
 *.tsbuildinfo
+
+# Scratch space: handoff notes and the like, never committed
+temp/

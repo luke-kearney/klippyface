@@ -6,6 +6,7 @@
 
 #include "comms/ConfigFetcher.h"
 #include "comms/ImageStore.h"
+#include "engine/ConfigHealth.h"
 #include "display/DisplayManager.h"
 #include "config/Board.h"
 #include "config/Settings.h"
@@ -78,7 +79,10 @@ void ServerClient::tick() {
         _chipReadOnce = true;
     }
 
-    if (_connected && millis() - _lastHeartbeat > HEARTBEAT_INTERVAL) {
+    // A config that failed to load, or loaded after failing, is news the server should have now
+    bool configNews = ConfigHealth::version() != _configHealthSent;
+    if (_connected && (configNews || millis() - _lastHeartbeat > HEARTBEAT_INTERVAL)) {
+        _configHealthSent = ConfigHealth::version();
         sendHeartbeat();
         _lastHeartbeat = millis();
     }
@@ -168,6 +172,9 @@ void ServerClient::sendHeartbeat() {
         doc["psram_free"] = ESP.getFreePsram();
         doc["psram_total"] = ESP.getPsramSize();
     }
+    // Only while the last config couldn't be loaded; the node is then still on its old one
+    char configError[ConfigHealth::REASON_LEN];
+    if (ConfigHealth::error(configError, sizeof(configError))) doc["config_error"] = configError;
     doc["uptime_s"] = millis() / 1000;
     doc["rssi"] = WiFi.RSSI();
     doc["display_count"] = 2;
@@ -298,6 +305,9 @@ void ServerClient::fetchAndQueueConfig() {
     char* jsonBuf = new (std::nothrow) char[json.length() + 1];
     if (!jsonBuf) {
         Serial.printf("[%s] No memory for %u byte config\n", TAG, (unsigned)json.length());
+        char reason[ConfigHealth::REASON_LEN];
+        snprintf(reason, sizeof(reason), "too large: %u bytes", (unsigned)json.length());
+        ConfigHealth::fail(reason);
         return;
     }
     memcpy(jsonBuf, json.c_str(), json.length() + 1);

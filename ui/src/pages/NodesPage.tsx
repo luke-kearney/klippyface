@@ -23,6 +23,7 @@ import {
   Loading,
   Page,
   PageHeader,
+  ConfigErrorBadge,
   FirmwareUpdateBadge,
   OnlineBadge,
   relativeTime,
@@ -75,6 +76,11 @@ export function NodesPage() {
               {n.firmwareUpdateAvailable && (
                 <div>
                   <FirmwareUpdateBadge node={n} link={false} />
+                </div>
+              )}
+              {n.configError && (
+                <div>
+                  <ConfigErrorBadge node={n} />
                 </div>
               )}
               {n.description && <p className="line-clamp-2 text-sm text-muted-foreground">{n.description}</p>}

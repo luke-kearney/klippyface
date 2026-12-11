@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Http.Json;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
@@ -68,7 +70,8 @@ public static class NodesApi
             return Results.Created($"/api/nodes/{node.Id}", node);
         });
 
-        nodes.MapGet("/{id}", async (KlippyfaceDbContext db, NodeStatusService statusService, string id) =>
+        nodes.MapGet("/{id}", async (KlippyfaceDbContext db, NodeStatusService statusService, ConfigExportService export,
+            IOptions<JsonOptions> json, string id) =>
         {
             var node = await db.Nodes
                 .Include(n => n.Displays.OrderBy(d => d.SortOrder))
@@ -76,6 +79,13 @@ public static class NodesApi
                 .FirstOrDefaultAsync(n => n.Id == id);
             if (node is null) return Results.NotFound();
             FillLive(node, statusService);
+
+            // How big the config it is sent comes to, and whether its board can take that
+            if (await export.ExportNodeConfigAsync(node.MacAddress) is { } config)
+            {
+                node.ConfigBytes = JsonSerializer.SerializeToUtf8Bytes(config, json.Value.SerializerOptions).Length;
+                node.ConfigWarning = ConfigSizeCheck.Check(node.ConfigBytes.Value, node.Board, node.Memory);
+            }
             return Results.Ok(node);
         });
 
@@ -412,7 +422,8 @@ public static class NodesApi
                     }
                     case "heartbeat":
                     {
-                        statusService.Heartbeat(macAddress, ReadChipTemperature(msg), ReadMemory(msg));
+                        statusService.Heartbeat(macAddress, ReadChipTemperature(msg), ReadMemory(msg),
+                            msg["config_error"] is JsonValue reason && reason.TryGetValue<string>(out var why) && why.Length > 0 ? why : null);
                         await PersistLastSeenAsync(scopeFactory, dbNodeId);
                         break;
                     }
@@ -458,6 +469,7 @@ public static class NodesApi
         node.ChipTemperature = chip.Celsius;
         node.ChipTemperatureSupported = chip.Supported;
         node.Memory = statusService.GetMemory(node.MacAddress);
+        node.ConfigError = statusService.GetConfigError(node.MacAddress);
         node.FirmwareUpdateAvailable = ReleaseVersion.IsNewer(ReleaseVersion.Current, node.FirmwareVersion);
     }
 
