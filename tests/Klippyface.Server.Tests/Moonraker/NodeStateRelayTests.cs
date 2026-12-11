@@ -203,6 +203,30 @@ public class NodeStateRelayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_hello_in_flight_cannot_undo_a_move()
+    {
+        await HelloAllAsync();
+
+        // Desk re-announces, and its hello stalls after reading printer A
+        using var stalled = _printers.StallNextResolve();
+        var hello = Task.Run(() => _relay.OnNodeHelloAsync(Desk), TestContext.Current.CancellationToken);
+        stalled.WaitUntilReached();
+
+        await SetPrinterAsync(Desk, PrinterB);
+        var resync = Task.Run(() => _relay.ResyncAsync(Desk), TestContext.Current.CancellationToken);
+        await Task.WhenAny(resync, Task.Delay(200, TestContext.Current.CancellationToken));
+        stalled.Release();
+        await Task.WhenAll(hello, resync);
+
+        var last = _sockets[Desk].Messages.Last(m => m["type"]!.GetValue<string>() == "state");
+        Assert.Equal(25.0, last["values"]!["extruder.temperature"]!.GetValue<double>());
+
+        _sockets[Desk].Messages.Clear();
+        await _relay.OnStateChangedAsync(PrinterB, _storeB.Apply(JsonNode.Parse("""{"heater_bed": {"temperature": 30.0}}""")!.AsObject()));
+        Assert.Single(_sockets[Desk].Messages);
+    }
+
+    [Fact]
     public async Task Nodes_of_a_removed_printer_follow_the_default()
     {
         await HelloAllAsync();
@@ -318,6 +342,7 @@ public class NodeStateRelayTests : IAsyncLifetime
     private sealed class TestDirectory : IPrinterDirectory
     {
         private readonly List<(string Id, PrinterStateStore Store)> _printers = [];
+        private Stall? _stall;
 
         public PrinterStateStore Add(string id)
         {
@@ -328,9 +353,31 @@ public class NodeStateRelayTests : IAsyncLifetime
 
         public void Remove(string id) => _printers.RemoveAll(p => p.Id == id);
 
-        public string? Resolve(string? printerId) =>
-            _printers.Any(p => p.Id == printerId) ? printerId : _printers.FirstOrDefault().Id;
+        public string? Resolve(string? printerId)
+        {
+            Interlocked.Exchange(ref _stall, null)?.Hold();
+            return _printers.Any(p => p.Id == printerId) ? printerId : _printers.FirstOrDefault().Id;
+        }
+
+        /// <summary>The next <see cref="Resolve"/> waits until released, as a hello caught mid-way.</summary>
+        public Stall StallNextResolve() => _stall = new Stall();
 
         public PrinterStateStore? Store(string printerId) => _printers.FirstOrDefault(p => p.Id == printerId).Store;
+    }
+
+    private sealed class Stall : IDisposable
+    {
+        private readonly ManualResetEventSlim _reached = new();
+        private readonly ManualResetEventSlim _released = new();
+
+        public void Hold()
+        {
+            _reached.Set();
+            _released.Wait(TimeSpan.FromSeconds(10));
+        }
+
+        public void WaitUntilReached() => Assert.True(_reached.Wait(TimeSpan.FromSeconds(10)));
+        public void Release() => _released.Set();
+        public void Dispose() => _released.Set();
     }
 }

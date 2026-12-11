@@ -30,14 +30,16 @@ public sealed class NodeStateRelay(
 
     public async Task OnNodeHelloAsync(string mac)
     {
-        var (keys, printerId) = await LoadNodeAsync(mac);
-        var printer = printers.Resolve(printerId);
-        _keys[mac] = keys;
-        _printerOf[mac] = printer ?? "";
-
+        // The node is read inside the lock too: a hello that read it before its printer
+        // changed can't then finish after the resync that follows the change
         await _publish.WaitAsync();
         try
         {
+            var (keys, printerId) = await LoadNodeAsync(mac);
+            var printer = printers.Resolve(printerId);
+            _keys[mac] = keys;
+            _printerOf[mac] = printer ?? "";
+
             var store = printer is null ? null : printers.Store(printer);
             var connected = printer is not null && _connected.GetValueOrDefault(printer);
             await nodes.SendToNodeAsync(mac, StatusMessage(connected));
