@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ChevronRight, Cloud, CloudAlert, CloudCheck, CloudUpload, Grid3x3, Layers2, Magnet, Pause, Play, Plus, RefreshCw } from 'lucide-react'
+import { ChevronRight, Cloud, CloudAlert, CloudCheck, CloudUpload, Grid3x3, Layers2, Magnet, Pause, Play, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -9,39 +9,18 @@ import { Toggle } from '@/components/ui/toggle'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ErrorState, Loading } from '@/components/common'
 import { DISPLAY_PROFILES, useFramePlayback } from '@/components/DisplayPreview'
-import { EditorCanvas, SPRITE_MIME } from '@/components/editor/EditorCanvas'
+import { EditorCanvas } from '@/components/editor/EditorCanvas'
 import { Filmstrip } from '@/components/editor/Filmstrip'
-import { ElementInspector, FrameInspector, TYPE_META } from '@/components/editor/Inspector'
-import { SpriteThumb } from '@/components/SpriteThumb'
+import { ElementInspector, FrameInspector } from '@/components/editor/Inspector'
+import { Toolbox } from '@/components/editor/Toolbox'
 import { useSpriteBitmaps, useSprites } from '@/hooks/queries'
 import { useSetDocument, type SetDocument } from '@/hooks/useSetDocument'
-import { BAR_DEFAULTS, stringifyBar } from '@/lib/bar'
-import { COMMON_DATA_KEYS } from '@/lib/render'
-import { groupByFolder } from '@/lib/sprite'
+import { useStoredState } from '@/hooks/useStoredState'
 import type { FrameElement } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const PROFILE_KEY = 'klippyface.editor.profile'
 const SNAP_KEY = 'klippyface.editor.snap'
-
-function useStoredState<T extends string>(key: string, initial: T) {
-  const [v, setV] = useState<T>(() => {
-    try {
-      return (localStorage.getItem(key) as T) || initial
-    } catch {
-      return initial
-    }
-  })
-  const set = (x: T) => {
-    setV(x)
-    try {
-      localStorage.setItem(key, x)
-    } catch {
-      // storage unavailable; keep in memory only
-    }
-  }
-  return [v, set] as const
-}
 
 const isTyping = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
@@ -313,110 +292,18 @@ export function SetEditorPage() {
       </header>
 
       <div className="flex min-h-0 flex-1">
-        {/* Toolbox */}
-        <aside className="hidden w-56 shrink-0 flex-col border-r lg:flex">
-          <ScrollArea className="min-h-0 flex-1">
-            <div className="grid gap-4 p-3">
-              <div className="grid gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground uppercase">Add</span>
-                <Button variant="outline" size="sm" className="justify-start" onClick={() => addElement({ type: 'text', value: 'Hello' })} disabled={playing}>
-                  <TYPE_META.text.icon /> Text
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="justify-start"
-                  onClick={() => addElement({ type: 'datavalue', value: COMMON_DATA_KEYS[0].key })}
-                  disabled={playing}
-                >
-                  <TYPE_META.datavalue.icon /> Printer value
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="justify-start"
-                  onClick={() =>
-                    addElement({
-                      type: 'bar',
-                      value: 'print_stats.progress',
-                      barConfig: stringifyBar({ ...BAR_DEFAULTS, w: Math.max(8, Math.floor(profile.width * 0.6)) }),
-                    })
-                  }
-                  disabled={playing}
-                >
-                  <TYPE_META.bar.icon /> Bar
-                </Button>
-              </div>
-
-              <div className="grid gap-1.5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-muted-foreground uppercase">Sprites</span>
-                  <Link to="/sprites" className="text-xs text-muted-foreground hover:text-foreground">
-                    Manage
-                  </Link>
-                </div>
-                {spriteList.length === 0 && (
-                  <Link to="/sprites" className="rounded-md border border-dashed p-3 text-center text-xs text-muted-foreground">
-                    <Plus className="mx-auto mb-1 size-4" />
-                    Draw a sprite first
-                  </Link>
-                )}
-                {groupByFolder(spriteList).map(([folder, list], _, all) => (
-                  <div key={folder} className="grid gap-1">
-                    {(all.length > 1 || folder) && (
-                      <span className={cn('truncate text-[11px] text-muted-foreground', !folder && 'italic')}>
-                        {folder || 'Unfiled'}
-                      </span>
-                    )}
-                    <div className="grid grid-cols-3 gap-1.5">
-                      {list.map((s) => (
-                        <Tooltip key={s.id}>
-                          <TooltipTrigger asChild>
-                            <button
-                              draggable={!playing}
-                              onDragStart={(e) => {
-                                e.dataTransfer.setData(SPRITE_MIME, s.id)
-                                e.dataTransfer.effectAllowed = 'copy'
-                              }}
-                              onClick={() => !playing && addSprite(s.id)}
-                              className="grid aspect-square cursor-grab place-items-center rounded-md border bg-black p-1 hover:border-primary active:cursor-grabbing"
-                            >
-                              <SpriteThumb bitmap={sprites.get(s.id)} emptyLabel={s.label || s.id} />
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {s.label || s.id} · {s.width}×{s.height} — drag onto the canvas
-                          </TooltipContent>
-                        </Tooltip>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid gap-1.5">
-                <span className="text-xs font-medium text-muted-foreground uppercase">Layers</span>
-                {elements.length === 0 && <span className="text-xs text-muted-foreground">Empty frame</span>}
-                {[...elements].reverse().map((el) => {
-                  const M = TYPE_META[el.type] ?? TYPE_META.text
-                  return (
-                    <button
-                      key={el.id}
-                      onClick={() => setSelectedId(el.id)}
-                      className={cn(
-                        'flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-accent',
-                        el.id === selectedId && 'bg-accent font-medium',
-                      )}
-                    >
-                      <M.icon className="size-3.5 shrink-0 text-muted-foreground" />
-                      <span className="truncate">{el.value || '—'}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          </ScrollArea>
-        </aside>
+        <Toolbox
+          elements={elements}
+          selectedId={selectedId}
+          onSelect={setSelectedId}
+          onReorder={(ids) => frame && doc.reorderElements(frame.id, ids)}
+          onAdd={addElement}
+          onAddSprite={(id) => addSprite(id)}
+          spriteList={spriteList}
+          sprites={sprites}
+          panelWidth={profile.width}
+          disabled={playing}
+        />
 
         {/* Canvas */}
         <main className="min-w-0 flex-1 bg-[radial-gradient(circle_at_center,var(--color-muted)_0,transparent_70%)] p-4">
