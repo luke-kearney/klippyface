@@ -63,6 +63,8 @@ export function NodeHardware({ node }: { node: Node }) {
             label="Faces"
             used={node.configBytes ?? undefined}
             total={node.configLimitBytes ?? undefined}
+            // Coloured as the server judges the size, so the dial and the warning below agree
+            tone={node.configWarning ? (node.configWarning.level === 'error' ? 'bad' : 'warn') : 'ok'}
             center={node.configBytes != null ? size(node.configBytes) : undefined}
             caption={
               node.configBytes == null
