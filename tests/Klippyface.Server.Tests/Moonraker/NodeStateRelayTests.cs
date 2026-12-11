@@ -165,6 +165,22 @@ public class NodeStateRelayTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task A_bars_key_is_sent_too()
+    {
+        using (var scope = _services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<KlippyfaceDbContext>();
+            var frame = await db.Frames.FirstAsync(f => f.Set.GroupId == "idle");
+            db.FrameElements.Add(new FrameElement { FrameId = frame.Id, Type = "bar", Value = "print_stats.progress" });
+            await db.SaveChangesAsync();
+        }
+
+        await _relay.OnNodeHelloAsync(Shelf);
+
+        Assert.Equal(0.5, _sockets[Shelf].Messages[1]["values"]!["print_stats.progress"]!.GetValue<double>());
+    }
+
+    [Fact]
     public async Task Connection_changes_go_to_the_printers_nodes()
     {
         await HelloAllAsync();

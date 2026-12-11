@@ -14,7 +14,18 @@ public class ConfigExportService
         _db = db;
     }
 
-    public async Task<JsonObject?> ExportNodeConfigAsync(string macAddress)
+    /// <summary>The first config contract with bar elements (see <see cref="ExportNodeConfigAsync"/>).</summary>
+    public const int BarContract = 2;
+
+    /// <summary>The newest contract; what a caller that isn't firmware gets.</summary>
+    public const int LatestContract = BarContract;
+
+    /// <param name="contract">
+    /// The newest config the asking firmware reads, from its request. Elements added
+    /// since are left out: firmware draws an element type it doesn't know as text.
+    /// Firmware that sends none is contract 1.
+    /// </param>
+    public async Task<JsonObject?> ExportNodeConfigAsync(string macAddress, int contract = LatestContract)
     {
         var node = await _db.Nodes
             .Include(n => n.Displays.OrderBy(d => d.SortOrder))
@@ -93,6 +104,12 @@ public class ConfigExportService
                             ["size"] = element.Size,
                         };
                         if (element.ColorKey != "") elementJson["color_key"] = element.ColorKey;
+                        if (element.Type == FrameElement.BarType)
+                        {
+                            // Firmware before contract 2 draws an element it doesn't know as text
+                            if (contract < BarContract) continue;
+                            elementJson["bar"] = FrameElement.ParseBarConfig(element.BarConfig);
+                        }
                         elementsJson.Add(elementJson);
                     }
 
@@ -235,6 +252,8 @@ public class ConfigExportService
                             ["size"] = element.Size,
                         };
                         if (element.ColorKey != "") elementJson["color_key"] = element.ColorKey;
+                        if (element.Type == FrameElement.BarType)
+                            elementJson["bar"] = FrameElement.ParseBarConfig(element.BarConfig);
                         elementsJson.Add(elementJson);
                     }
 

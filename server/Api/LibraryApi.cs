@@ -291,6 +291,7 @@ public static class LibraryApi
             element.Id = Guid.NewGuid().ToString();
             element.FrameId = frameId;
             element.Size = Math.Clamp(element.Size, 1, 8);
+            element.BarConfig = FrameElement.ParseBarConfig(element.BarConfig).ToJsonString();
             db.FrameElements.Add(element);
             await db.SaveChangesAsync();
             var groupId = await GetGroupIdForFrameAsync(db, frameId);
@@ -333,6 +334,7 @@ public static class LibraryApi
             element.X = input.X;
             element.Y = input.Y;
             element.Size = Math.Clamp(input.Size, 1, 8);
+            element.BarConfig = FrameElement.ParseBarConfig(input.BarConfig).ToJsonString();
             element.SortOrder = input.SortOrder;
             await db.SaveChangesAsync();
             var groupId = await GetGroupIdForElementAsync(db, id);

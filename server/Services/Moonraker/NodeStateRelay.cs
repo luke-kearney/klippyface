@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Klippyface.Server.Data;
+using Klippyface.Server.Models;
 
 namespace Klippyface.Server.Services.Moonraker;
 
@@ -156,7 +157,7 @@ public sealed class NodeStateRelay(
 
     /// <summary>
     /// The printer the node picked (null: the default), and the data keys bound by
-    /// datavalue elements, or colouring elements, in any group its displays can show.
+    /// datavalue and bar elements, or colouring elements, in any group its displays can show.
     /// </summary>
     private async Task<(IReadOnlySet<string> Keys, string? PrinterId)> LoadNodeAsync(string mac)
     {
@@ -187,7 +188,7 @@ public sealed class NodeStateRelay(
             }
 
             keys.UnionWith(await db.FrameElements
-                .Where(e => e.Type == "datavalue" && groupIds.Contains(e.Frame.Set.GroupId))
+                .Where(e => (e.Type == "datavalue" || e.Type == FrameElement.BarType) && groupIds.Contains(e.Frame.Set.GroupId))
                 .Select(e => e.Value)
                 .Distinct()
                 .ToListAsync());

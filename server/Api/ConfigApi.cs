@@ -8,12 +8,13 @@ public static class ConfigApi
     {
         var config = app.MapGroup("/api/config");
 
-        config.MapGet("/node", async (ConfigExportService service, string mac) =>
+        // contract: the newest config the firmware reads; firmware before 0.12.0 sends none
+        config.MapGet("/node", async (ConfigExportService service, string mac, int contract = 1) =>
         {
             if (string.IsNullOrWhiteSpace(mac))
                 return Results.BadRequest("MAC address is required");
 
-            var result = await service.ExportNodeConfigAsync(mac.Trim().ToUpperInvariant());
+            var result = await service.ExportNodeConfigAsync(mac.Trim().ToUpperInvariant(), contract);
             return result is null ? Results.NotFound($"Node with MAC {mac} not found") : Results.Json(result);
         });
 
