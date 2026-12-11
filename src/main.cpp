@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <new>
 #include <WiFi.h>
 #include <Wire.h>
 #include "config/Board.h"
@@ -309,13 +310,25 @@ void displayTask(void *pvParameters) {
                 NodeConfig nodeCfg;
                 bool parsed = ConfigDeserializer::deserialize(jsonBuf, nodeCfg);
                 delete[] jsonBuf;
+                bool applied = false;
                 if (parsed) {
                     Serial.println("[DISPLAY] Applying server config");
-                    displayManager.applyConfig(nodeCfg);
+                    // Handing the faces to each display copies them: on a board
+                    // without PSRAM that can run out too. Uncaught it aborts,
+                    // and the node would do the same again on every restart.
+                    try {
+                        displayManager.applyConfig(nodeCfg);
+                        applied = true;
+                    } catch (const std::bad_alloc&) {
+                        Serial.println("[DISPLAY] Out of memory applying the config");
+                        ConfigHealth::fail("too large: ran out of memory applying it");
+                    }
+                }
+                if (applied) {
                     serverClient.setConfigVersion(nodeCfg.config_version);
                     ConfigHealth::ok();
                     serverClient.reannounce();
-                } else {
+                } else if (!parsed) {
                     Serial.println("[DISPLAY] Failed to deserialize server config");
                     // A reason is already recorded for a JSON error; this covers JSON that isn't a config
                     char reason[ConfigHealth::REASON_LEN];

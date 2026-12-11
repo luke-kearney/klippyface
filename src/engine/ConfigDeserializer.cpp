@@ -2,6 +2,10 @@
 
 #include <esp_heap_caps.h>
 
+#include <cstring>
+#include <new>
+#include <utility>
+
 #include "engine/ConfigHealth.h"
 
 static const char* TAG = "CONFIG";
@@ -26,9 +30,31 @@ struct ConfigAllocator : ArduinoJson::Allocator {
         return heap_caps_realloc(pointer, size, caps());
     }
 };
+
+// A String that can't get the memory for its text ends up empty and says
+// nothing: a sprite would lose its bitmap, and drawing it crashed the node.
+// Copied this way, running short fails the whole load.
+void copyText(String& out, const char* text) {
+    out = text;
+    if (out.length() != strlen(text)) throw std::bad_alloc();
+}
 }
 
 bool ConfigDeserializer::deserialize(char* json, NodeConfig& outConfig) {
+    // A board without PSRAM can run out part way through a large config. Left
+    // uncaught, that aborted the node, which fetched the same config on restart
+    // and aborted again, for good.
+    try {
+        return deserializeOrThrow(json, outConfig);
+    } catch (const std::bad_alloc&) {
+        outConfig = NodeConfig();
+        Serial.printf("[%s] Out of memory while loading the config\n", TAG);
+        ConfigHealth::fail("too large: ran out of memory loading it");
+        return false;
+    }
+}
+
+bool ConfigDeserializer::deserializeOrThrow(char* json, NodeConfig& outConfig) {
     ConfigAllocator allocator;
     JsonDocument doc(&allocator);
     // An element's "bar" object is 11 levels down, one past ArduinoJson's default limit
@@ -71,7 +97,7 @@ bool ConfigDeserializer::deserialize(char* json, NodeConfig& outConfig) {
 
             DisplaySlotConfig slot;
             parseDisplay(dispJson, slot);
-            outConfig.displays.push_back(slot);
+            outConfig.displays.push_back(std::move(slot));
         }
     }
 
@@ -114,7 +140,7 @@ bool ConfigDeserializer::deserialize(char* json, NodeConfig& outConfig) {
 
                 Group group;
                 parseGroup(groupJson, group, groupId);
-                outConfig.library_groups[groupId] = group;
+                outConfig.library_groups[groupId] = std::move(group);
             }
         }
 
@@ -128,7 +154,7 @@ bool ConfigDeserializer::deserialize(char* json, NodeConfig& outConfig) {
 
                 SpriteInfo info;
                 parseSprite(spriteJson, info, spriteId);
-                outConfig.sprites[spriteId] = info;
+                outConfig.sprites[spriteId] = std::move(info);
             }
         }
     }
@@ -187,7 +213,7 @@ void ConfigDeserializer::parseGroup(JsonObject& groupJson, Group& outGroup, cons
 
             Set set;
             parseSet(setJson, set);
-            outGroup.sets.push_back(set);
+            outGroup.sets.push_back(std::move(set));
         }
     }
 
@@ -218,7 +244,7 @@ void ConfigDeserializer::parseSet(JsonObject& setJson, Set& outSet) {
 
             Frame frame;
             parseFrame(frameJson, frame);
-            outSet.frames.push_back(frame);
+            outSet.frames.push_back(std::move(frame));
         }
     }
 }
@@ -241,7 +267,7 @@ void ConfigDeserializer::parseFrame(JsonObject& frameJson, Frame& outFrame) {
 
             FrameElement el;
             parseElement(elJson, el);
-            outFrame.elements.push_back(el);
+            outFrame.elements.push_back(std::move(el));
         }
     }
 }
@@ -258,8 +284,8 @@ void ConfigDeserializer::parseElement(JsonObject& elJson, FrameElement& outEl) {
         outEl.type = FrameElement::Text;
     }
 
-    outEl.value = elJson["value"] | "";
-    outEl.label = elJson["label"] | "";
+    copyText(outEl.value, elJson["value"] | "");
+    copyText(outEl.label, elJson["label"] | "");
     outEl.x = elJson["x"] | 0;
     outEl.size = constrain((int)(elJson["size"] | 1), 1, 8);
     outEl.y = elJson["y"] | 0;
@@ -296,7 +322,7 @@ void ConfigDeserializer::parseElement(JsonObject& elJson, FrameElement& outEl) {
 void ConfigDeserializer::parseSprite(JsonObject& spriteJson, SpriteInfo& outSprite, const String& spriteId) {
     outSprite.width = spriteJson["width"] | 0;
     outSprite.height = spriteJson["height"] | 0;
-    outSprite.data = spriteJson["data"] | "";
+    copyText(outSprite.data, spriteJson["data"] | "");
     String format = spriteJson["format"] | "";
     outSprite.image = format == "rgb565";
     // Unsigned on purpose: a version is any 32-bit value, and reading it as an int gives 0 for half of them

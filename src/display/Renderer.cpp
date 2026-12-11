@@ -228,6 +228,9 @@ static void renderSpriteElement(const FrameElement& element, DisplayDriver& disp
         renderImageSprite(element, sprite, display);
         return;
     }
+    // A sprite whose bitmap didn't decode has nothing to draw, and drawing it
+    // anyway dereferenced a null pointer
+    if (sprite.byteSize() == 0) return;
     uint32_t color = elementColor(element, state, display);
     size_t stride = (sprite.width + 7) / 8;
     bool oneBit = sprite.byteSize() == stride * sprite.height;
