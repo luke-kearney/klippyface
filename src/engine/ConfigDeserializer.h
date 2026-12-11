@@ -8,10 +8,12 @@
 class ConfigDeserializer {
 public:
     // Parses in place (ArduinoJson zero-copy): `json` is modified and must
-    // outlive the call, but no second copy of the payload is made.
+    // outlive the call, but no second copy of the payload is made. Running out
+    // of memory part way is a failure ("too large"), never a half-read config.
     static bool deserialize(char* json, NodeConfig& outConfig);
 
 private:
+    static bool deserializeOrThrow(char* json, NodeConfig& outConfig);
     static void parseDisplay(JsonObject& dispJson, DisplaySlotConfig& outSlot);
     static void parseBusConfig(JsonObject& busJson, DisplayBusConfig& outBus);
     static void parseGroup(JsonObject& groupJson, Group& outGroup, const String& groupId);
