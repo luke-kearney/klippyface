@@ -134,7 +134,8 @@ CREATE TABLE frame_elements (
     size        INTEGER NOT NULL DEFAULT 1,          -- 1–8: font scale for text/datavalue, pixel scale for sprites
     width       INTEGER NOT NULL DEFAULT 0,          -- sprites and images: drawn at this size when both are set;
     height      INTEGER NOT NULL DEFAULT 0,          -- 0 = own size x size
-    bar_config  TEXT NOT NULL DEFAULT '{}'           -- a bar's shape as JSON: shape, w/h or radius/thickness/start/end, segments, gap, bg
+    bar_config  TEXT NOT NULL DEFAULT '{}',          -- a bar's shape as JSON: shape, w/h or radius/thickness/start/end, segments, gap, bg
+    format      TEXT NOT NULL DEFAULT ''             -- datavalue times: duration_long/_short/_upper/_clock, time_24h/_12h; '' = by key
 );
 ```
 

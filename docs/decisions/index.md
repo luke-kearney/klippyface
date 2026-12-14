@@ -623,3 +623,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** Memory follows the faces on screen, not the library, and the config stays small. A face shows without its image for a moment the first time, and not at all while the server can't be reached and the image isn't already held: faces for a lost server or WiFi shouldn't rely on one. Images don't survive a reboot; caching them in flash is left for later. A board without PSRAM is limited to about 40 KB of images, a picture of roughly 140×140. The pixel editor stays 1-bit: an image can be replaced, not edited. Drawing goes pixel by pixel through the driver, which is fine into a frame buffer and slow straight to a panel; a faster path can come if it's needed.
 
 ---
+
+## 2026-12-14: Time left and done-at are server keys, one per estimate; the format is on the element
+
+**Context:** Faces should show how long a print has left, written as the face needs ("11 hours, 32 minutes", "11h 32m", "11:32"), and when it will be done. Remaining time can be worked out three ways (the slicer's estimate, progress so far, or a blend), each wrong in its own way, and the choice should be made in the editor.
+
+**Decision:** The server works out time left (seconds, rounded up to the minute) and done-at (minutes past its local midnight) in `PrinterStateStore`, as six derived keys: `klippyface.print.remaining`, `…_slicer`, `…_progress`, and the same for `klippyface.print.finish`. Choosing a method is choosing a key, like choosing a heater; the server sends a node only the keys its faces use. The blend weights the slicer's estimate by what is left to print and the progress estimate by what is done. Done-at comes from the server because nodes don't know the time of day. How a time is written is a new element field, `format`, set in the inspector and applied by the firmware (`formatDuration`, `formatTimeOfDay`) and the preview (`lib/timeFormat.ts`) the same way; with none set, the key decides. Config contract 4; older firmware isn't sent these data values, since it would show seconds as a bare number.
+
+**Consequences:** A migration (`AddElementFormat`) and one more element field, which later formats (dates, other units) can use. Six keys in the editor's Time group rather than a method option on the element. Nodes hear of a time once a minute, so a time on screen can be up to a minute behind. Done-at follows the server's time zone. Elapsed time (`print_stats.print_duration`) takes the same formats. The slicer's estimate is read once per file, from Moonraker's metadata; a file Moonraker has none for has no slicer estimate, and the blend uses progress alone.
+
+---

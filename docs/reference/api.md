@@ -10,7 +10,7 @@ stable: true
 
 | Method | Route | Description |
 |--------|-------|-------------|
-| GET | `/api/config/node?mac={mac}&contract={n}` | **Main endpoint ESP32 calls.** Returns per-node config JSON. `contract` is the newest config the firmware reads (1 when left out, as firmware before 0.12.0 does): element types added since are left out, because firmware draws a type it doesn't know as text. 2 adds `bar`; from 3 an image sprite is a reference to fetch, below that it is sent as a dithered 1-bit sprite |
+| GET | `/api/config/node?mac={mac}&contract={n}` | **Main endpoint ESP32 calls.** Returns per-node config JSON. `contract` is the newest config the firmware reads (1 when left out, as firmware before 0.12.0 does): element types added since are left out, because firmware draws a type it doesn't know as text. 2 adds `bar`; from 3 an image sprite is a reference to fetch, below that it is sent as a dithered 1-bit sprite; 4 adds a data value's `format` and the `klippyface.print.remaining*` / `klippyface.print.finish*` keys, whose data values are left out below that (older firmware would show a bare number) |
 | GET | `/api/config/library` | Returns full library (for web UI preview/edit) |
 
 ## Printer Endpoints
@@ -287,11 +287,13 @@ A sprite is 1-bit (`format` left out or `""`), drawn in its element's colour, or
 
 A `sprite` element can have `w` and `h`: the size in pixels its sprite or image is drawn at, in place of its own size times `size`. Each screen pixel shows the nearest source pixel, so a whole multiple repeats pixels evenly and anything else is rougher the further it is from the sprite's own size. Left out when not set; firmware before 0.12.0 ignores them and draws at the sprite's own size.
 
+A `datavalue` can have `format`: how a value that is a time is written. For a duration (seconds): `duration_long` (`"11 hours, 32 minutes"`), `duration_short` (`"11h 32m"`), `duration_upper` (`"11H 32M"`) or `duration_clock` (`"11:32"`, hours counting on past a day). For a time of day (minutes past midnight, 1440 and up a later day): `time_24h` (`"14:35"`) or `time_12h` (`"2:35 PM"`); a later day adds `" +1"`. Days and hours, or hours and minutes, are shown, never all three, and a zero part is left out unless it is all there is (`"0 minutes"`). Left out when not set: a key starting `klippyface.print.remaining` or ending `_duration` then reads `duration_short`, one starting `klippyface.print.finish` reads `time_24h`. Only sent to firmware asking for contract 4 or later.
+
 Any element can also have `color_key`: a data key whose value is a `#RRGGBB` colour (e.g. `spool.color`). On a colour panel the element is drawn in that colour, and redrawn when it changes; `color` is used while the key has no colour, on monochrome panels, and by firmware without colour keys. The key is sent to the node like a bound data key. Left out of the config when unset.
 
 ### Data Binding Keys
 
-A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any object the server subscribes to: `print_stats`, `virtual_sdcard`, `display_status`, `toolhead`, `idle_timeout`, `webhooks`, `heater_bed`, `extruder*`. The node formats by the key's ending: `.temperature`/`.target` → `°C`, ending in `progress` (0–1) → `%`, otherwise the number or text as is. A key ending `.temps` isn't sent: the node joins that heater's `.temperature` and `.target` itself, and the server sends it those two. A key the printer doesn't have shows `--`.
+A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any object the server subscribes to: `print_stats`, `virtual_sdcard`, `display_status`, `toolhead`, `idle_timeout`, `webhooks`, `heater_bed`, `extruder*`. The node formats by the key's ending: `.temperature`/`.target` → `°C`, ending in `progress` (0–1) → `%`, a time (see the element's `format` above) as a duration or a time of day, otherwise the number or text as is. A key ending `.temps` isn't sent: the node joins that heater's `.temperature` and `.target` itself, and the server sends it those two. A key the printer doesn't have shows `--`.
 
 | Key | Source | Example output |
 |-----|--------|----------------|
@@ -315,6 +317,12 @@ A key is `<Klipper object>.<field>` (nested fields joined with `.`), for any obj
 | `spool.diameter`, `spool.density` | The filament's diameter (mm) and density (g/cm³) from Spoolman, used for `klippyface.print.used_weight` | `"1.8"`, `"1.2"` |
 | `klippyface.print.used_length` | Filament the current (or last) print has used, in metres, from `print_stats.filament_used`; keys ending `_length` are shown with `m` | `"1.52m"` |
 | `klippyface.print.used_weight` | The same in grams, worked out from the active spool's diameter and density. Gone without an active spool that has both | `"5g"` |
+| `klippyface.print.remaining` | Time left in the print, in seconds, rounded up to the minute: the slicer's estimate early on, handing over to progress as the print goes (weighted by progress); either alone when only one is known. Gone when nothing is printing or paused | `"22m"` |
+| `klippyface.print.remaining_slicer` | Time left by the slicer's estimate (Moonraker's file metadata, `estimated_time`) less the time printed so far; 0 once the print runs over it. Gone when the file has no estimate | `"20m"` |
+| `klippyface.print.remaining_progress` | Time left by progress so far: time printed ÷ `print_stats.progress`, less time printed. Gone in the first 1% | `"24m"` |
+| `klippyface.print.finish`, `…finish_slicer`, `…finish_progress` | When the print will be done by each estimate: minutes past the server's local midnight today, 1440 and up for a later day. The server works it out because nodes don't know the time of day | `"18:14"`, `"6:14 PM +1"` |
+| `print_stats.print_duration` | Klipper's time printing so far, in seconds (pauses not counted); keys ending `_duration` are shown as a duration | `"1h 5m"` |
+| `print_file.filename`, `print_file.estimated_time` | The printing file's slicer metadata, read from Moonraker (`server.files.metadata`) when `print_stats.filename` changes | `"benchy.gcode"`, `"2743"` |
 | `spool.toolN.name`, `.material`, `.vendor`, `.color`, `.remaining_weight`, `.id` | The spool in tool N, from the `spool_id` variable of its `T<N>` macro (Moonraker's multi-tool Spoolman setup: `variable_spool_id`, set with `SET_GCODE_VARIABLE`, and `SET_ACTIVE_SPOOL` in the macro). Only for tools whose macro has a spool | `"Ocean Blue"` |
 | `print_stats.state` | Klipper's raw print state: `standby`, `printing`, `paused`, `complete`, `cancelled`, `error` | `"printing"` |
 | `moonraker.connected` | Node-side: server and Moonraker both reachable, Klipper ready | `"Online"` / `"Offline"` |
