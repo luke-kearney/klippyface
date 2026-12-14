@@ -35,6 +35,26 @@ public class FrameElement
     public const int MaxSide = 800;
 
     /// <summary>
+    /// How a data value that is a time is written, one of <see cref="Formats"/>; empty
+    /// for the default ("11h 32m" for a duration, "14:35" for a time of day). Other
+    /// values and elements ignore it.
+    /// </summary>
+    public string Format { get; set; } = string.Empty;
+
+    /// <summary>
+    /// The formats a data value can have. Durations: "11 hours, 32 minutes", "11h 32m",
+    /// "11H 32M", "11:32". Times of day: "14:35", "2:35 PM".
+    /// </summary>
+    public static readonly IReadOnlySet<string> Formats = new HashSet<string>
+    {
+        "duration_long", "duration_short", "duration_upper", "duration_clock", "time_24h", "time_12h",
+    };
+
+    /// <summary>A known format, or "" for anything else.</summary>
+    public static string CleanFormat(string? format) =>
+        format is not null && Formats.Contains(format) ? format : string.Empty;
+
+    /// <summary>
     /// A bar's shape as a JSON object, sent to nodes as the element's "bar": shape
     /// ("line" or "arc"), w and h, or radius, thickness, start and end, plus segments,
     /// gap and bg (the track colour). "{}" for other elements. See the API reference.

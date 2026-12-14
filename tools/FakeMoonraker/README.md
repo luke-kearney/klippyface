@@ -115,4 +115,4 @@ It follows Klipper's `webhooks.py` (`QueryStatusHelper`) and the `get_status()` 
 - A Klipper restart sends `notify_klippy_disconnected`, drops every subscription and resets all objects, then sends `notify_klippy_ready`. Clients must subscribe again.
 - `RESPOND` lines arrive as `notify_gcode_response`, prefixed `echo: `, `// ` or `!! ` like Klipper's `RESPOND TYPE=`.
 
-Also answered: `printer.objects.list`, `printer.objects.query`, `printer.info`, `server.info`, `server.connection.identify`. Anything else gets JSON-RPC error `-32601`. There is no auth, and the `Origin` header is ignored.
+Also answered: `printer.objects.list`, `printer.objects.query`, `printer.info`, `server.info`, `server.connection.identify`. `server.files.metadata` answers with only `estimated_time` for a file this run has started printing: the print's length plus 10%, as a slicer that's a little off would say; other files get a 404. Anything else gets JSON-RPC error `-32601`. There is no auth, and the `Origin` header is ignored.

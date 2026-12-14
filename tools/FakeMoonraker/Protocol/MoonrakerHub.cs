@@ -110,6 +110,7 @@ public sealed class MoonrakerHub
                 ["objects"] = new JsonArray(Model.ObjectNames.Select(n => (JsonNode)n).ToArray()),
             }),
             "printer.objects.query" => Query(parameters),
+            "server.files.metadata" => FileMetadata(parameters),
             "server.spoolman.get_spool_id" when _spoolman.Enabled =>
                 Result(new JsonObject { ["spool_id"] = _spoolman.ActiveId }),
             "server.spoolman.post_spool_id" when _spoolman.Enabled => SetSpool(parameters),
@@ -127,6 +128,15 @@ public sealed class MoonrakerHub
     // ---------------------------------------------------------------
     // Methods
     // ---------------------------------------------------------------
+
+    /// <summary>Only what the server reads, for files this printer has started; 404 like Moonraker for others.</summary>
+    private Outcome FileMetadata(JsonObject parameters)
+    {
+        var filename = parameters["filename"]?.GetValue<string>() ?? "";
+        return _sim.EstimatedTime(filename) is { } seconds
+            ? Result(new JsonObject { ["filename"] = filename, ["estimated_time"] = seconds })
+            : Failure(404, $"Metadata not available for <{filename}>");
+    }
 
     private Outcome Subscribe(ClientSession session, JsonObject parameters)
     {

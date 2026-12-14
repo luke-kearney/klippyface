@@ -30,23 +30,107 @@ public sealed class PrinterStateStore
     public const string UsedWeightKey = "klippyface.print.used_weight";
 
     /// <summary>
+    /// Time left in the current print, in seconds, rounded up to the minute; gone when
+    /// nothing is printing. Three ways of working it out, each its own key: from the
+    /// slicer's estimate, from progress so far, and the two blended (see <see cref="Remaining"/>).
+    /// </summary>
+    public const string RemainingKey = "klippyface.print.remaining";
+    public const string RemainingSlicerKey = RemainingKey + "_slicer";
+    public const string RemainingProgressKey = RemainingKey + "_progress";
+
+    /// <summary>
+    /// When the print will be done, by each of the same estimates: minutes after the
+    /// server's local midnight today, so 1440 and up is tomorrow. Nodes don't know the time of day.
+    /// </summary>
+    public const string FinishKey = "klippyface.print.finish";
+    public const string FinishSlicerKey = FinishKey + "_slicer";
+    public const string FinishProgressKey = FinishKey + "_progress";
+
+    /// <summary>
+    /// The printing file's slicer metadata, set through <see cref="ReplaceSource"/>:
+    /// "print_file.filename" and "print_file.estimated_time" (seconds).
+    /// </summary>
+    public const string PrintFileRoot = "print_file";
+
+    /// <summary>Below this much progress, time so far says little about the time left.</summary>
+    private const double MinProgressForEstimate = 0.01;
+
+    private enum Estimate { Blended, Slicer, Progress }
+
+    /// <summary>What a derived key is worked out from.</summary>
+    private readonly record struct Inputs(IReadOnlyDictionary<string, JsonNode?> Values, bool ResultDismissed, DateTimeOffset Now);
+
+    /// <summary>
     /// Keys the server works out itself. print_stats has no progress field in
     /// Klipper, but faces have always bound to "print_stats.progress"; it follows
     /// display_status (M73, falling back to the file position).
     /// </summary>
-    private static readonly (string Key, Func<IReadOnlyDictionary<string, JsonNode?>, bool, JsonNode?> Compute)[] Derived =
+    private static readonly (string Key, Func<Inputs, JsonNode?> Compute)[] Derived =
     [
-        ("print_stats.progress", (v, _) =>
-            v.GetValueOrDefault("display_status.progress") ?? v.GetValueOrDefault("virtual_sdcard.progress")),
-        (DisplayStateKey, (v, resultDismissed) => DisplayState(v, resultDismissed)),
-        (ActiveKey, (v, resultDismissed) =>
-            DisplayState(v, resultDismissed) is { } state ? JsonValue.Create(IsActive(state)) : null),
-        (ToolKey, (v, _) => ToolIndex(ActiveExtruder(v)) is { } tool ? JsonValue.Create($"T{tool}") : null),
-        (NozzleTemperatureKey, (v, _) => v.GetValueOrDefault($"{ActiveExtruder(v)}.temperature")),
-        (NozzleTargetKey, (v, _) => v.GetValueOrDefault($"{ActiveExtruder(v)}.target")),
-        (UsedLengthKey, (v, _) => UsedMillimetres(v) is { } mm ? JsonValue.Create(Math.Round(mm / 1000, 2)) : null),
-        (UsedWeightKey, (v, _) => UsedGrams(v) is { } grams ? JsonValue.Create(Math.Round(grams)) : null),
+        ("print_stats.progress", i =>
+            i.Values.GetValueOrDefault("display_status.progress") ?? i.Values.GetValueOrDefault("virtual_sdcard.progress")),
+        (DisplayStateKey, i => DisplayState(i.Values, i.ResultDismissed)),
+        (ActiveKey, i =>
+            DisplayState(i.Values, i.ResultDismissed) is { } state ? JsonValue.Create(IsActive(state)) : null),
+        (ToolKey, i => ToolIndex(ActiveExtruder(i.Values)) is { } tool ? JsonValue.Create($"T{tool}") : null),
+        (NozzleTemperatureKey, i => i.Values.GetValueOrDefault($"{ActiveExtruder(i.Values)}.temperature")),
+        (NozzleTargetKey, i => i.Values.GetValueOrDefault($"{ActiveExtruder(i.Values)}.target")),
+        (UsedLengthKey, i => UsedMillimetres(i.Values) is { } mm ? JsonValue.Create(Math.Round(mm / 1000, 2)) : null),
+        (UsedWeightKey, i => UsedGrams(i.Values) is { } grams ? JsonValue.Create(Math.Round(grams)) : null),
+        // After print_stats.progress, which they read
+        (RemainingKey, i => RemainingValue(i, Estimate.Blended)),
+        (RemainingSlicerKey, i => RemainingValue(i, Estimate.Slicer)),
+        (RemainingProgressKey, i => RemainingValue(i, Estimate.Progress)),
+        (FinishKey, i => FinishValue(i, Estimate.Blended)),
+        (FinishSlicerKey, i => FinishValue(i, Estimate.Slicer)),
+        (FinishProgressKey, i => FinishValue(i, Estimate.Progress)),
     ];
+
+    /// <summary>
+    /// Seconds left while a print is running or paused; null otherwise, or when the
+    /// estimate has nothing to go on yet. Slicer: its estimate less the time printed so
+    /// far. Progress: time so far ÷ progress, less time so far; wild in the first
+    /// percent, so not given until then. Blended: the slicer's early on, handing over to
+    /// progress as the print goes (weighted by progress); either alone when only one is known.
+    /// </summary>
+    private static double? Remaining(IReadOnlyDictionary<string, JsonNode?> v, Estimate estimate)
+    {
+        if (Text(v, "print_stats.state") is not ("printing" or "paused")) return null;
+        var elapsed = Math.Max(Number(v, "print_stats.print_duration"), 0);
+        var progress = Math.Clamp(Number(v, "print_stats.progress"), 0, 1);
+
+        double? fromProgress = progress >= MinProgressForEstimate && elapsed > 0
+            ? elapsed / progress - elapsed
+            : null;
+        double? fromSlicer = Text(v, $"{PrintFileRoot}.filename") == Text(v, "print_stats.filename")
+                             && Positive(v, $"{PrintFileRoot}.estimated_time") is { } total
+            ? Math.Max(total - elapsed, 0)
+            : null;
+
+        return estimate switch
+        {
+            Estimate.Slicer => fromSlicer,
+            Estimate.Progress => fromProgress,
+            _ when fromSlicer is { } slicer && fromProgress is { } byProgress =>
+                (1 - progress) * slicer + progress * byProgress,
+            _ => fromSlicer ?? fromProgress,
+        };
+    }
+
+    /// <summary>Rounded up to the whole minute, so nodes hear of it once a minute and "0 minutes" means done.</summary>
+    private static double? RemainingMinuteSeconds(IReadOnlyDictionary<string, JsonNode?> v, Estimate estimate) =>
+        Remaining(v, estimate) is { } seconds ? Math.Ceiling(seconds / 60) * 60 : null;
+
+    private static JsonNode? RemainingValue(Inputs i, Estimate estimate) =>
+        RemainingMinuteSeconds(i.Values, estimate) is { } seconds ? JsonValue.Create((long)seconds) : null;
+
+    private static JsonNode? FinishValue(Inputs i, Estimate estimate)
+    {
+        if (RemainingMinuteSeconds(i.Values, estimate) is not { } seconds) return null;
+        var finish = i.Now.AddSeconds(seconds);
+        var days = (finish.Date - i.Now.Date).Days;
+        return JsonValue.Create((long)(days * 1440 + finish.Hour * 60 + finish.Minute));
+    }
 
     private static double? UsedMillimetres(IReadOnlyDictionary<string, JsonNode?> v) =>
         Positive(v, "print_stats.filament_used", orZero: true);
@@ -139,6 +223,13 @@ public sealed class PrinterStateStore
 
     private readonly Lock _lock = new();
     private readonly Dictionary<string, JsonNode?> _values = new();
+    private readonly TimeProvider _time;
+
+    /// <param name="time">The clock finish times are worked out from, in its local time zone</param>
+    public PrinterStateStore(TimeProvider? time = null)
+    {
+        _time = time ?? TimeProvider.System;
+    }
 
     // The print_stats.state the dismissed flag belongs to; a new state starts undismissed
     private string? _resultState;
@@ -269,9 +360,10 @@ public sealed class PrinterStateStore
     private void UpdateDerivedLocked(Dictionary<string, JsonNode?> changes)
     {
         TrackResultLocked(changes);
+        var inputs = new Inputs(_values, _resultDismissed, _time.GetLocalNow());
         foreach (var (key, compute) in Derived)
         {
-            var value = compute(_values, _resultDismissed);
+            var value = compute(inputs);
             if (value is null)
             {
                 if (_values.Remove(key)) changes[key] = null;

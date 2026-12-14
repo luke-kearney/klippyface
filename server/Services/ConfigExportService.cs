@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Klippyface.Server.Data;
 using Klippyface.Server.Models;
+using Klippyface.Server.Services.Moonraker;
 
 namespace Klippyface.Server.Services;
 
@@ -20,8 +21,19 @@ public class ConfigExportService
     /// <summary>The first contract where image sprites are a reference the node fetches, not 1-bit data.</summary>
     public const int ImageContract = 3;
 
+    /// <summary>
+    /// The first contract with time formats on data values, and the time-left and
+    /// done-at keys, which older firmware would show as a bare number of seconds.
+    /// </summary>
+    public const int TimeContract = 4;
+
     /// <summary>The newest contract; what a caller that isn't firmware gets.</summary>
-    public const int LatestContract = ImageContract;
+    public const int LatestContract = TimeContract;
+
+    /// <summary>Keys only firmware from <see cref="TimeContract"/> can show.</summary>
+    private static bool IsTimeKey(string key) =>
+        key.StartsWith(PrinterStateStore.RemainingKey, StringComparison.Ordinal)
+        || key.StartsWith(PrinterStateStore.FinishKey, StringComparison.Ordinal);
 
     /// <param name="contract">
     /// The newest config the asking firmware reads, from its request. Elements added
@@ -118,6 +130,8 @@ public class ConfigExportService
                             if (contract < BarContract) continue;
                             elementJson["bar"] = FrameElement.ParseBarConfig(element.BarConfig);
                         }
+                        if (contract < TimeContract && IsTimeKey(element.Value)) continue;
+                        if (element.Format != "") elementJson["format"] = element.Format;
                         elementsJson.Add(elementJson);
                     }
 
@@ -286,6 +300,7 @@ public class ConfigExportService
                         }
                         if (element.Type == FrameElement.BarType)
                             elementJson["bar"] = FrameElement.ParseBarConfig(element.BarConfig);
+                        if (element.Format != "") elementJson["format"] = element.Format;
                         elementsJson.Add(elementJson);
                     }
 

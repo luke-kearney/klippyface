@@ -170,6 +170,7 @@ public sealed partial class MoonrakerService(
         var spoolman = _spoolman = new SpoolmanTracker(store, log);
         var ready = await TrySubscribeAsync(rpc, ct);
         if (ready) await SyncSpoolsAsync(rpc, spoolman, refresh: true, ct);
+        if (ready) await SyncPrintFileAsync(rpc, ct);
         var spoolsDue = DateTime.UtcNow + options.SpoolmanRefresh;
 
         while (true)
@@ -216,6 +217,8 @@ public sealed partial class MoonrakerService(
                     // A tool's spool changed (SET_GCODE_VARIABLE MACRO=T1 VARIABLE=spool_id ...)
                     if (changes.Keys.Any(SpoolmanTracker.IsToolSpoolKey))
                         await SyncSpoolsAsync(rpc, spoolman, refresh: false, ct);
+                    if (changes.ContainsKey("print_stats.filename"))
+                        await SyncPrintFileAsync(rpc, ct);
                     if (changes.ContainsKey("webhooks.state"))
                         await SetReadyStatusAsync(Status.Objects);
                     break;
@@ -223,6 +226,7 @@ public sealed partial class MoonrakerService(
                 case "notify_klippy_ready":
                     ready = await TrySubscribeAsync(rpc, ct);
                     if (ready) await SyncSpoolsAsync(rpc, spoolman, refresh: false, ct);
+                    if (ready) await SyncPrintFileAsync(rpc, ct);
                     break;
 
                 case "notify_active_spool_set":
@@ -300,6 +304,37 @@ public sealed partial class MoonrakerService(
     private async Task SyncSpoolsAsync(MoonrakerRpcClient rpc, SpoolmanTracker spoolman, bool refresh, CancellationToken ct)
     {
         var changes = await spoolman.SyncAsync(rpc.CallAsync, refresh, ct);
+        if (changes.Count > 0)
+            await NotifyAsync(() => listener.OnStateChangedAsync(changes));
+    }
+
+    /// <summary>
+    /// The slicer's estimate for the file being printed (Moonraker's file metadata),
+    /// which the time-left keys need. Read when the file changes; a file Moonraker has
+    /// no metadata for just has no estimate.
+    /// </summary>
+    private async Task SyncPrintFileAsync(MoonrakerRpcClient rpc, CancellationToken ct)
+    {
+        var filename = store.Snapshot(["print_stats.filename"]).GetValueOrDefault("print_stats.filename") is JsonValue v
+                       && v.TryGetValue<string>(out var text) ? text : null;
+
+        JsonObject? file = null;
+        if (!string.IsNullOrEmpty(filename))
+        {
+            file = new JsonObject { ["filename"] = filename };
+            try
+            {
+                var metadata = await rpc.CallAsync("server.files.metadata", new JsonObject { ["filename"] = filename }, ct);
+                if (metadata?["estimated_time"] is JsonValue estimate && estimate.TryGetValue<double>(out var seconds) && seconds > 0)
+                    file["estimated_time"] = seconds;
+            }
+            catch (MoonrakerRpcException e)
+            {
+                log.LogInformation("Printer {Printer}: no slicer estimate for {File}: {Message}", _name, filename, e.Message);
+            }
+        }
+
+        var changes = store.ReplaceSource(PrinterStateStore.PrintFileRoot, file);
         if (changes.Count > 0)
             await NotifyAsync(() => listener.OnStateChangedAsync(changes));
     }

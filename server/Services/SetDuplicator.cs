@@ -53,6 +53,7 @@ public static class SetDuplicator
                     Width = element.Width,
                     Height = element.Height,
                     BarConfig = element.BarConfig,
+                    Format = element.Format,
                 });
             }
             copy.Frames.Add(frameCopy);

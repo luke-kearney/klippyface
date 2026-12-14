@@ -112,6 +112,14 @@ public static class DataKeyCatalog
             }
         }
 
+        keys.Add(new(PrinterStateStore.RemainingKey, "Time left", "Time"));
+        keys.Add(new(PrinterStateStore.RemainingSlicerKey, "Time left (slicer)", "Time"));
+        keys.Add(new(PrinterStateStore.RemainingProgressKey, "Time left (progress)", "Time"));
+        keys.Add(new(PrinterStateStore.FinishKey, "Done at", "Time"));
+        keys.Add(new(PrinterStateStore.FinishSlicerKey, "Done at (slicer)", "Time"));
+        keys.Add(new(PrinterStateStore.FinishProgressKey, "Done at (progress)", "Time"));
+        keys.Add(new("print_stats.print_duration", "Time printing", "Time"));
+
         keys.Add(new("heater_bed.temperature", "Bed temp", "Bed"));
         keys.Add(new("heater_bed.target", "Bed target", "Bed"));
         keys.Add(new("heater_bed" + TempsSuffix, "Bed temp / target", "Bed"));

@@ -178,6 +178,8 @@ public sealed class PrinterSimulation(PrinterModel model, FakeSpoolman spoolman)
             if (_job is not null) return false;
 
             _job = new PrintJob((duration ?? TimeSpan.FromMinutes(2)).TotalSeconds);
+            // Slicers are rarely right: this one says 10% longer than the print takes
+            _estimates[filename] = Math.Round(_job.Duration * SlicerOverestimate);
 
             model.Merge(new JsonObject
             {
@@ -343,6 +345,15 @@ public sealed class PrinterSimulation(PrinterModel model, FakeSpoolman spoolman)
     }
 
     private static double Round(double value, int digits) => Math.Round(value, digits);
+
+    private const double SlicerOverestimate = 1.1;
+    private readonly Dictionary<string, double> _estimates = new();
+
+    /// <summary>The slicer's estimate in seconds for a file that has been printed, as Moonraker's file metadata has it.</summary>
+    public double? EstimatedTime(string filename)
+    {
+        lock (_lock) return _estimates.TryGetValue(filename, out var seconds) ? seconds : null;
+    }
 
     private enum PrintPhase { Heating, Printing, Paused }
 

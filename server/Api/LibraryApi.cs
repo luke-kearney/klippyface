@@ -310,6 +310,7 @@ public static class LibraryApi
             element.Width = Math.Clamp(element.Width, 0, FrameElement.MaxSide);
             element.Height = Math.Clamp(element.Height, 0, FrameElement.MaxSide);
             element.BarConfig = FrameElement.ParseBarConfig(element.BarConfig).ToJsonString();
+            element.Format = FrameElement.CleanFormat(element.Format);
             db.FrameElements.Add(element);
             await db.SaveChangesAsync();
             var groupId = await GetGroupIdForFrameAsync(db, frameId);
@@ -355,6 +356,7 @@ public static class LibraryApi
             element.Width = Math.Clamp(input.Width, 0, FrameElement.MaxSide);
             element.Height = Math.Clamp(input.Height, 0, FrameElement.MaxSide);
             element.BarConfig = FrameElement.ParseBarConfig(input.BarConfig).ToJsonString();
+            element.Format = FrameElement.CleanFormat(input.Format);
             element.SortOrder = input.SortOrder;
             await db.SaveChangesAsync();
             var groupId = await GetGroupIdForElementAsync(db, id);
