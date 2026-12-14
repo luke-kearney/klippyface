@@ -633,3 +633,13 @@ Per-tool spools follow Moonraker's documented multi-tool setup: a `spool_id` var
 **Consequences:** A migration (`AddElementFormat`) and one more element field, which later formats (dates, other units) can use. Six keys in the editor's Time group rather than a method option on the element. Nodes hear of a time once a minute, so a time on screen can be up to a minute behind. Done-at follows the server's time zone. Elapsed time (`print_stats.print_duration`) takes the same formats. The slicer's estimate is read once per file, from Moonraker's metadata; a file Moonraker has none for has no slicer estimate, and the blend uses progress alone.
 
 ---
+
+## 2026-12-14: Dev pre-releases carry the Waveshare boards' firmware, not the DevKit's
+
+**Context:** The rolling `dev` pre-release carried only the classic `esp32dev` firmware. The DevKit is a developer's board, flashed from a local build; the people testing dev builds without building firmware themselves (multi-tool and Spoolman on a Waveshare 1.69) had nothing to flash.
+
+**Decision:** Dev pre-releases build `esp32s3-ws-lcd169`, `esp32s3-ws-lcd128` and `esp32s3-ws-touch-lcd128` (`"dev": true` in `FIRMWARE_TARGETS` in `release.yml`), and no longer `esp32dev`. The C3 stays out. Production releases still carry every board, and CI still compiles every board on every pull request and push.
+
+**Consequences:** Three firmware jobs per push to `develop` instead of one; they run side by side, and Actions on a public repository cost nothing. A dev build for the DevKit has to be built locally.
+
+---

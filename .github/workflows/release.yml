@@ -7,8 +7,9 @@ name: Release
 #             with artifacts built from that commit.
 # Running it manually builds the artifacts without publishing.
 #
-# Firmware is built per board (see FIRMWARE_TARGETS). Dev pre-releases only
-# carry the classic ESP32 build; production releases and manual runs build all.
+# Firmware is built per board (see FIRMWARE_TARGETS). Dev pre-releases carry
+# the Waveshare boards' builds, for testers who don't build firmware themselves;
+# production releases and manual runs build all.
 
 on:
   push:
@@ -63,10 +64,10 @@ jobs:
           CHANNEL: ${{ steps.version.outputs.channel }}
           FIRMWARE_TARGETS: >-
             [
-              {"env": "esp32dev", "chip": "esp32", "bootloader": "0x1000", "dev": true},
-              {"env": "esp32s3-ws-lcd169", "chip": "esp32s3", "bootloader": "0x0", "dev": false},
-              {"env": "esp32s3-ws-lcd128", "chip": "esp32s3", "bootloader": "0x0", "dev": false},
-              {"env": "esp32s3-ws-touch-lcd128", "chip": "esp32s3", "bootloader": "0x0", "dev": false},
+              {"env": "esp32dev", "chip": "esp32", "bootloader": "0x1000", "dev": false},
+              {"env": "esp32s3-ws-lcd169", "chip": "esp32s3", "bootloader": "0x0", "dev": true},
+              {"env": "esp32s3-ws-lcd128", "chip": "esp32s3", "bootloader": "0x0", "dev": true},
+              {"env": "esp32s3-ws-touch-lcd128", "chip": "esp32s3", "bootloader": "0x0", "dev": true},
               {"env": "esp32c3", "chip": "esp32c3", "bootloader": "0x0", "dev": false}
             ]
         run: |
