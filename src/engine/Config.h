@@ -43,7 +43,21 @@ struct FrameElement {
         Bar
     };
 
+    // How a data value that is a time is written. Durations are seconds,
+    // times of day minutes past midnight (1440 and up: a later day).
+    // Default: by the key, "11h 32m" or "14:35"
+    enum Format : uint8_t {
+        Default,
+        DurationLong,    // "11 hours, 32 minutes"
+        DurationShort,   // "11h 32m"
+        DurationUpper,   // "11H 32M"
+        DurationClock,   // "11:32"
+        Time24h,         // "14:35"
+        Time12h          // "2:35 PM"
+    };
+
     Type        type    = Type::Text;
+    Format      format  = Format::Default;
     String      value;       // text content, sprite name, or binding key
     String      label;       // optional display label
     uint32_t    color   = 0xFFFFFF;
@@ -97,8 +111,9 @@ public:
     }
 
     // Display string for a binding key: "210°C", "42.0%", "--" when unknown.
-    // "<heater>.temps" joins that heater's temperature and target: "210/220°C"
-    String resolve(const String& key) const;
+    // "<heater>.temps" joins that heater's temperature and target: "210/220°C".
+    // A time is written in `format` (see FrameElement::Format)
+    String resolve(const String& key, FrameElement::Format format = FrameElement::Default) const;
 
     // A numeric value as sent (print progress is 0-1); false when unknown or text
     bool number(const String& key, float& out) const;

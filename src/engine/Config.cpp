@@ -122,7 +122,66 @@ uint32_t PrinterState::color(const String& key, uint32_t fallback) const {
     return (uint32_t)strtoul(hex.c_str(), nullptr, 16);
 }
 
-String PrinterState::resolve(const String& key) const {
+// Keys whose value is a duration in seconds, or a time of day in minutes past midnight
+static bool isDurationKey(const String& key) {
+    return key.startsWith("klippyface.print.remaining") || endsWith(key, "_duration");
+}
+
+static bool isTimeOfDayKey(const String& key) {
+    return key.startsWith("klippyface.print.finish");
+}
+
+static String formatDuration(float seconds, FrameElement::Format format) {
+    long minutes = seconds > 0 ? (long)(seconds / 60) : 0;
+    long days = minutes / 1440;
+    long hours = (minutes % 1440) / 60;
+    long mins = minutes % 60;
+    char buf[48];
+
+    if (format == FrameElement::DurationClock) {
+        snprintf(buf, sizeof(buf), "%ld:%02ld", days * 24 + hours, mins);
+        return buf;
+    }
+
+    // Days and hours, or hours and minutes: never all three. A zero part is left
+    // out, unless it is all there is ("0 minutes")
+    bool longForm = format == FrameElement::DurationLong;
+    bool upper = format == FrameElement::DurationUpper;
+    String text;
+    auto add = [&](long n, const char* unit, char letter) {
+        if (text.length() > 0) text += longForm ? ", " : " ";
+        if (longForm) snprintf(buf, sizeof(buf), "%ld %s%s", n, unit, n == 1 ? "" : "s");
+        else snprintf(buf, sizeof(buf), "%ld%c", n, upper ? toupper(letter) : letter);
+        text += buf;
+    };
+    if (days > 0) {
+        add(days, "day", 'd');
+        if (hours > 0) add(hours, "hour", 'h');
+    } else {
+        if (hours > 0) add(hours, "hour", 'h');
+        if (mins > 0 || hours == 0) add(mins, "minute", 'm');
+    }
+    return text;
+}
+
+static String formatTimeOfDay(float minutesPastMidnight, FrameElement::Format format) {
+    long minutes = minutesPastMidnight > 0 ? (long)minutesPastMidnight : 0;
+    long day = minutes / 1440;
+    long hour = (minutes % 1440) / 60;
+    long minute = minutes % 60;
+    char buf[24];
+    int n;
+    if (format == FrameElement::Time12h) {
+        n = snprintf(buf, sizeof(buf), "%ld:%02ld %s", hour % 12 == 0 ? 12 : hour % 12, minute, hour < 12 ? "AM" : "PM");
+    } else {
+        n = snprintf(buf, sizeof(buf), "%02ld:%02ld", hour, minute);
+    }
+    // A later day: "14:35 +1"
+    if (day > 0 && n > 0 && n < (int)sizeof(buf)) snprintf(buf + n, sizeof(buf) - n, " +%ld", day);
+    return buf;
+}
+
+String PrinterState::resolve(const String& key, FrameElement::Format format) const {
     if (key == "moonraker.connected") {
         return _moonrakerConnected ? "Online" : "Offline";
     }
@@ -169,6 +228,16 @@ String PrinterState::resolve(const String& key) const {
 
     if (!found) return "--";
     if (!value.isNumber) return value.text;
+
+    // A format chosen for the element wins; otherwise the key says what the number is
+    bool durationFormat = format >= FrameElement::DurationLong && format <= FrameElement::DurationClock;
+    bool timeFormat = format == FrameElement::Time24h || format == FrameElement::Time12h;
+    if (durationFormat || (format == FrameElement::Default && isDurationKey(key))) {
+        return formatDuration(value.number, durationFormat ? format : FrameElement::DurationShort);
+    }
+    if (timeFormat || (format == FrameElement::Default && isTimeOfDayKey(key))) {
+        return formatTimeOfDay(value.number, timeFormat ? format : FrameElement::Time24h);
+    }
 
     char buf[24];
     if (endsWith(key, ".temperature") || endsWith(key, ".target")) {

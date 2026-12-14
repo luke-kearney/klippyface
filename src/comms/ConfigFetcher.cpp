@@ -12,8 +12,9 @@ static const char* TAG = "CONFIG";
 
 // The newest config this firmware reads, sent with the request so the server
 // leaves out what it wouldn't understand. 2: bar elements. 3: image sprites
-// as a reference to fetch (see ImageStore), not 1-bit data
-static const uint8_t CONFIG_CONTRACT = 3;
+// as a reference to fetch (see ImageStore), not 1-bit data. 4: time formats
+// on data values, and the time-left and done-at keys
+static const uint8_t CONFIG_CONTRACT = 4;
 
 char* ConfigFetcher::fetchConfig(const String& host, uint16_t port,
                                   bool useTls, bool tlsVerify,

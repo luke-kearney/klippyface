@@ -583,7 +583,7 @@ std::vector<String> DisplayManager::dataValues(const Frame& frame) const {
     std::vector<String> values;
     for (const auto& element : frame.elements) {
         if (element.type == FrameElement::DataValue) {
-            values.push_back(_printerState.resolve(element.value));
+            values.push_back(_printerState.resolve(element.value, element.format));
         }
         if (element.type == FrameElement::Bar) {
             values.push_back(String(barPermille(element, &_printerState)));

@@ -50,7 +50,7 @@ int16_t visibleWidth(const DisplayDriver& display, int16_t top, int16_t h) {
 // A data value's text, and how many characters of it fit on its line (0 = all of it)
 static std::string dataValueText(const FrameElement& element, const DisplayDriver& display,
                                  const PrinterState* state, size_t& fitChars) {
-    std::string glyphs = toFontText(state->resolve(element.value).c_str());
+    std::string glyphs = toFontText(state->resolve(element.value, element.format).c_str());
     int16_t charW = 6 * element.size;
     int16_t textH = 8 * element.size;
     int16_t avail = visibleWidth(display, element.y - textH / 2, textH);

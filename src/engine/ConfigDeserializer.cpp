@@ -41,6 +41,21 @@ void copyText(String& out, const char* text) {
     if (!out || out.length() != strlen(text)) MemoryReserve::throwOutOfMemory();
 }
 
+FrameElement::Format parseFormat(const char* format) {
+    static const struct { const char* name; FrameElement::Format format; } FORMATS[] = {
+        {"duration_long", FrameElement::DurationLong},
+        {"duration_short", FrameElement::DurationShort},
+        {"duration_upper", FrameElement::DurationUpper},
+        {"duration_clock", FrameElement::DurationClock},
+        {"time_24h", FrameElement::Time24h},
+        {"time_12h", FrameElement::Time12h},
+    };
+    for (const auto& known : FORMATS) {
+        if (strcmp(format, known.name) == 0) return known.format;
+    }
+    return FrameElement::Default;
+}
+
 String text(const char* value) {
     String out;
     copyText(out, value);
@@ -307,6 +322,7 @@ void ConfigDeserializer::parseElement(JsonObject& elJson, FrameElement& outEl) {
         outEl.color = 0xFFFFFF;
     }
     copyText(outEl.colorKey, elJson["color_key"] | "");
+    outEl.format = parseFormat(elJson["format"] | "");
     outEl.width = constrain((int)(elJson["w"] | 0), 0, 800);
     outEl.height = constrain((int)(elJson["h"] | 0), 0, 800);
 
