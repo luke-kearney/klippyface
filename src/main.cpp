@@ -12,6 +12,7 @@
 #include "comms/ServerDiscovery.h"
 #include "engine/ConfigDeserializer.h"
 #include "engine/ConfigHealth.h"
+#include "engine/MemoryReserve.h"
 #include "wifi/CaptivePortal.h"
 #include "wifi/ImprovSerial.h"
 #include "KlippyfaceVersion.h"
@@ -307,6 +308,8 @@ void displayTask(void *pvParameters) {
         char* jsonBuf = nullptr;
         if (configQueue && xQueueReceive(configQueue, &jsonBuf, 0) == pdTRUE) {
             if (jsonBuf) {
+                // A failed nothrow `new` elsewhere also gives the reserve back
+                MemoryReserve::refill();
                 NodeConfig nodeCfg;
                 bool parsed = ConfigDeserializer::deserialize(jsonBuf, nodeCfg);
                 delete[] jsonBuf;
@@ -334,6 +337,8 @@ void displayTask(void *pvParameters) {
                     char reason[ConfigHealth::REASON_LEN];
                     if (!ConfigHealth::error(reason, sizeof(reason))) ConfigHealth::fail("parse: not a config");
                 }
+                // Running out gave the reserve back so it could be reported
+                MemoryReserve::refill();
                 imageStore().resume();
             }
         }
@@ -392,6 +397,7 @@ void setup() {
 
     // The display runs from the start, setup included: boards with a built-in
     // panel show what they're doing before there is any config
+    MemoryReserve::begin();
     configQueue = xQueueCreate(2, sizeof(char*));
     imageStore().begin();
     displayManager.begin();

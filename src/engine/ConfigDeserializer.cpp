@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "engine/ConfigHealth.h"
+#include "engine/MemoryReserve.h"
 
 static const char* TAG = "CONFIG";
 
@@ -31,12 +32,19 @@ struct ConfigAllocator : ArduinoJson::Allocator {
     }
 };
 
-// A String that can't get the memory for its text ends up empty and says
-// nothing: a sprite would lose its bitmap, and drawing it crashed the node.
-// Copied this way, running short fails the whole load.
+// A String that can't get the memory for its text is left with none at all
+// and says nothing: a sprite lost its bitmap, and a null name crashed the log
+// line printing it. Every String here is copied this way, so running short
+// fails the whole load instead. Short text fits inside the String and never fails.
 void copyText(String& out, const char* text) {
     out = text;
-    if (out.length() != strlen(text)) throw std::bad_alloc();
+    if (!out || out.length() != strlen(text)) MemoryReserve::throwOutOfMemory();
+}
+
+String text(const char* value) {
+    String out;
+    copyText(out, value);
+    return out;
 }
 }
 
@@ -82,10 +90,10 @@ bool ConfigDeserializer::deserializeOrThrow(char* json, NodeConfig& outConfig) {
         return false;
     }
 
-    outConfig.node_id = nodeObj["id"] | "";
-    outConfig.friendly_name = nodeObj["friendly_name"] | "";
+    copyText(outConfig.node_id, nodeObj["id"] | "");
+    copyText(outConfig.friendly_name, nodeObj["friendly_name"] | "");
     outConfig.sleep_after_s = nodeObj["sleep_after_s"] | 300;
-    outConfig.sleep_dim = String(nodeObj["sleep_mode"] | "off") == "dim";
+    outConfig.sleep_dim = strcmp(nodeObj["sleep_mode"] | "off", "dim") == 0;
     outConfig.sleep_brightness = constrain(nodeObj["sleep_brightness"] | 5, 1, 100);
 
     // Parse displays
@@ -108,18 +116,18 @@ bool ConfigDeserializer::deserializeOrThrow(char* json, NodeConfig& outConfig) {
             JsonObject assJson = assV.as<JsonObject>();
             if (assJson.isNull()) continue;
 
-            String displayId = assJson["display_id"] | "";
-            String defaultGroup = assJson["default_group"] | "";
+            const char* displayId = assJson["display_id"] | "";
+            const char* defaultGroup = assJson["default_group"] | "";
 
             // Find matching display and set its default group + triggers
             for (auto& slot : outConfig.displays) {
                 if (slot.id == displayId) {
-                    slot.default_group = defaultGroup;
+                    copyText(slot.default_group, defaultGroup);
 
                     JsonObject triggers = assJson["triggers"];
                     if (!triggers.isNull()) {
                         for (JsonPair kv : triggers) {
-                            slot.triggers[String(kv.key().c_str())] = kv.value() | "";
+                            copyText(slot.triggers[text(kv.key().c_str())], kv.value() | "");
                         }
                     }
                     break;
@@ -134,7 +142,7 @@ bool ConfigDeserializer::deserializeOrThrow(char* json, NodeConfig& outConfig) {
         JsonObject groupsObj = libraryObj["groups"];
         if (!groupsObj.isNull()) {
             for (JsonPair kv : groupsObj) {
-                String groupId = String(kv.key().c_str());
+                String groupId = text(kv.key().c_str());
                 JsonObject groupJson = kv.value().as<JsonObject>();
                 if (groupJson.isNull()) continue;
 
@@ -148,7 +156,7 @@ bool ConfigDeserializer::deserializeOrThrow(char* json, NodeConfig& outConfig) {
         JsonObject spritesObj = libraryObj["sprites"];
         if (!spritesObj.isNull()) {
             for (JsonPair kv : spritesObj) {
-                String spriteId = String(kv.key().c_str());
+                String spriteId = text(kv.key().c_str());
                 JsonObject spriteJson = kv.value().as<JsonObject>();
                 if (spriteJson.isNull()) continue;
 
@@ -170,9 +178,9 @@ bool ConfigDeserializer::deserializeOrThrow(char* json, NodeConfig& outConfig) {
 }
 
 void ConfigDeserializer::parseDisplay(JsonObject& dispJson, DisplaySlotConfig& outSlot) {
-    outSlot.id = dispJson["id"] | "";
-    outSlot.label = dispJson["label"] | "";
-    outSlot.driver_type = dispJson["driver_type"] | "";
+    copyText(outSlot.id, dispJson["id"] | "");
+    copyText(outSlot.label, dispJson["label"] | "");
+    copyText(outSlot.driver_type, dispJson["driver_type"] | "");
     outSlot.width = dispJson["width"] | 128;
     outSlot.height = dispJson["height"] | 64;
     outSlot.rotation = dispJson["rotation"] | 0;
@@ -184,8 +192,10 @@ void ConfigDeserializer::parseDisplay(JsonObject& dispJson, DisplaySlotConfig& o
 
         // Serialize full bus JSON for drivers that need raw pin config
         JsonDocument rawDoc;
-        rawDoc.set(busJson);
+        if (!rawDoc.set(busJson) || rawDoc.overflowed()) MemoryReserve::throwOutOfMemory();
+        size_t length = measureJson(rawDoc);
         outSlot.rawBusJson = rawDoc.as<String>();
+        if (!outSlot.rawBusJson || outSlot.rawBusJson.length() != length) MemoryReserve::throwOutOfMemory();
     }
 
     Serial.printf("[%s]   Display: %s (%s, %dx%d)\n",
@@ -194,16 +204,16 @@ void ConfigDeserializer::parseDisplay(JsonObject& dispJson, DisplaySlotConfig& o
 }
 
 void ConfigDeserializer::parseBusConfig(JsonObject& busJson, DisplayBusConfig& outBus) {
-    outBus.type = busJson["type"] | "";
-    outBus.address = busJson["address"] | "";
+    copyText(outBus.type, busJson["type"] | "");
+    copyText(outBus.address, busJson["address"] | "");
     outBus.cs = busJson["cs"] | -1;
     outBus.dc = busJson["dc"] | -1;
     outBus.rst = busJson["rst"] | -1;
 }
 
 void ConfigDeserializer::parseGroup(JsonObject& groupJson, Group& outGroup, const String& groupId) {
-    outGroup.id = groupId;
-    outGroup.label = groupJson["label"] | groupId;
+    copyText(outGroup.id, groupId.c_str());
+    copyText(outGroup.label, groupJson["label"] | groupId.c_str());
 
     JsonArray sets = groupJson["sets"];
     if (!sets.isNull()) {
@@ -223,8 +233,8 @@ void ConfigDeserializer::parseGroup(JsonObject& groupJson, Group& outGroup, cons
 }
 
 void ConfigDeserializer::parseSet(JsonObject& setJson, Set& outSet) {
-    outSet.id = setJson["id"] | "";
-    outSet.label = setJson["label"] | outSet.id;
+    copyText(outSet.id, setJson["id"] | "");
+    copyText(outSet.label, setJson["label"] | outSet.id.c_str());
     outSet.frame_time = setJson["frame_time"] | 0;
 
     int loopCount = setJson["loop_count"] | 1;
@@ -252,9 +262,9 @@ void ConfigDeserializer::parseSet(JsonObject& setJson, Set& outSet) {
 void ConfigDeserializer::parseFrame(JsonObject& frameJson, Frame& outFrame) {
     outFrame.duration_ms = frameJson["duration_ms"] | 0;  // 0 = fall back to set frame_time
 
-    String bgColorStr = frameJson["bg_color"] | "";
-    if (bgColorStr.length() > 0) {
-        outFrame.bg_color = hexColorToUint32(bgColorStr.c_str());
+    const char* bgColorStr = frameJson["bg_color"] | "";
+    if (bgColorStr[0]) {
+        outFrame.bg_color = hexColorToUint32(bgColorStr);
     } else {
         outFrame.bg_color = 0x000000;
     }
@@ -273,12 +283,12 @@ void ConfigDeserializer::parseFrame(JsonObject& frameJson, Frame& outFrame) {
 }
 
 void ConfigDeserializer::parseElement(JsonObject& elJson, FrameElement& outEl) {
-    String typeStr = elJson["type"] | "";
-    if (typeStr == "sprite") {
+    const char* typeStr = elJson["type"] | "";
+    if (strcmp(typeStr, "sprite") == 0) {
         outEl.type = FrameElement::Sprite;
-    } else if (typeStr == "datavalue") {
+    } else if (strcmp(typeStr, "datavalue") == 0) {
         outEl.type = FrameElement::DataValue;
-    } else if (typeStr == "bar") {
+    } else if (strcmp(typeStr, "bar") == 0) {
         outEl.type = FrameElement::Bar;
     } else {
         outEl.type = FrameElement::Text;
@@ -290,21 +300,20 @@ void ConfigDeserializer::parseElement(JsonObject& elJson, FrameElement& outEl) {
     outEl.size = constrain((int)(elJson["size"] | 1), 1, 8);
     outEl.y = elJson["y"] | 0;
 
-    String colorStr = elJson["color"] | "";
-    if (colorStr.length() > 0) {
-        outEl.color = hexColorToUint32(colorStr.c_str());
+    const char* colorStr = elJson["color"] | "";
+    if (colorStr[0]) {
+        outEl.color = hexColorToUint32(colorStr);
     } else {
         outEl.color = 0xFFFFFF;
     }
-    outEl.colorKey = elJson["color_key"] | "";
+    copyText(outEl.colorKey, elJson["color_key"] | "");
     outEl.width = constrain((int)(elJson["w"] | 0), 0, 800);
     outEl.height = constrain((int)(elJson["h"] | 0), 0, 800);
 
     if (outEl.type == FrameElement::Bar) {
         JsonObjectConst barJson = elJson["bar"];
         BarSpec& bar = outEl.bar;
-        String shape = barJson["shape"] | "";
-        bar.shape = shape == "arc" ? BarSpec::Arc : BarSpec::Line;
+        bar.shape = strcmp(barJson["shape"] | "", "arc") == 0 ? BarSpec::Arc : BarSpec::Line;
         bar.w = barJson["w"] | bar.w;
         bar.h = barJson["h"] | bar.h;
         bar.radius = barJson["radius"] | bar.radius;
@@ -313,9 +322,9 @@ void ConfigDeserializer::parseElement(JsonObject& elJson, FrameElement& outEl) {
         bar.end = barJson["end"] | bar.end;
         bar.segments = constrain((int)(barJson["segments"] | 1), 1, 255);
         bar.gap = constrain((int)(barJson["gap"] | 0), 0, 255);
-        String track = barJson["bg"] | "";
-        bar.track = track.length() > 0;
-        if (bar.track) bar.trackColor = hexColorToUint32(track.c_str());
+        const char* track = barJson["bg"] | "";
+        bar.track = track[0] != 0;
+        if (bar.track) bar.trackColor = hexColorToUint32(track);
     }
 }
 
@@ -323,8 +332,7 @@ void ConfigDeserializer::parseSprite(JsonObject& spriteJson, SpriteInfo& outSpri
     outSprite.width = spriteJson["width"] | 0;
     outSprite.height = spriteJson["height"] | 0;
     copyText(outSprite.data, spriteJson["data"] | "");
-    String format = spriteJson["format"] | "";
-    outSprite.image = format == "rgb565";
+    outSprite.image = strcmp(spriteJson["format"] | "", "rgb565") == 0;
     // Unsigned on purpose: a version is any 32-bit value, and reading it as an int gives 0 for half of them
     outSprite.bytes = spriteJson["bytes"] | (uint32_t)0;
     outSprite.version = spriteJson["version"] | (uint32_t)0;
