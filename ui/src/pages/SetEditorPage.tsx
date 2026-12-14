@@ -116,6 +116,7 @@ export function SetEditorPage() {
       width: el.width,
       height: el.height,
       barConfig: el.barConfig,
+      format: el.format,
     })
 
   // A copied layer waits in the browser, so it can be pasted into another frame, set or group

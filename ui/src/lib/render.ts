@@ -1,6 +1,7 @@
 // Software renderer that mirrors the firmware (src/display/Renderer.cpp + Adafruit GFX)
 // so previews match what the panel shows, pixel for pixel.
 
+import { formatTime, isDurationKey, isTimeOfDayKey } from './timeFormat'
 import { barGeometry, drawBar, parseBar } from './bar'
 import { FONT_5X7 } from './font5x7'
 import { litOnMono } from './image'
@@ -37,6 +38,13 @@ export const COMMON_DATA_KEYS: DataKey[] = [
   { key: 'klippyface.nozzle.temperature', label: 'Nozzle temp', group: 'Nozzle' },
   { key: 'klippyface.nozzle.target', label: 'Nozzle target', group: 'Nozzle' },
   { key: 'klippyface.nozzle.temps', label: 'Nozzle temp / target', group: 'Nozzle' },
+  { key: 'klippyface.print.remaining', label: 'Time left', group: 'Time' },
+  { key: 'klippyface.print.remaining_slicer', label: 'Time left (slicer)', group: 'Time' },
+  { key: 'klippyface.print.remaining_progress', label: 'Time left (progress)', group: 'Time' },
+  { key: 'klippyface.print.finish', label: 'Done at', group: 'Time' },
+  { key: 'klippyface.print.finish_slicer', label: 'Done at (slicer)', group: 'Time' },
+  { key: 'klippyface.print.finish_progress', label: 'Done at (progress)', group: 'Time' },
+  { key: 'print_stats.print_duration', label: 'Time printing', group: 'Time' },
   { key: 'heater_bed.temperature', label: 'Bed temp', group: 'Bed' },
   { key: 'heater_bed.target', label: 'Bed target', group: 'Bed' },
   { key: 'heater_bed.temps', label: 'Bed temp / target', group: 'Bed' },
@@ -61,8 +69,15 @@ const SPOOL_SAMPLES: Record<string, string> = {
   id: '3',
 }
 
-/** Preview value for a data key, formatted like PrinterState::resolve. */
-export function sampleValue(key: string): string {
+/** Sample times, as nodes are sent them: 11 h 32 min left (seconds), done at 14:35 (minutes past midnight), 1 h 5 min printing. */
+const SAMPLE_REMAINING = 11 * 3600 + 32 * 60
+const SAMPLE_FINISH = 14 * 60 + 35
+const SAMPLE_ELAPSED = 3600 + 5 * 60
+
+/** Preview value for a data key, formatted like PrinterState::resolve; `format` is the element's time format. */
+export function sampleValue(key: string, format?: string): string {
+  const time = isTimeOfDayKey(key) ? SAMPLE_FINISH : key.startsWith('klippyface.print.remaining') ? SAMPLE_REMAINING : isDurationKey(key) ? SAMPLE_ELAPSED : null
+  if (time !== null) return formatTime(key, time, format) ?? String(time)
   const known = SAMPLES.get(key)
   if (known) return known
   if (key.startsWith('spool.')) {
@@ -109,8 +124,8 @@ export function toFontText(s: string): Uint8Array {
 }
 
 /** The glyphs the firmware would print for an element. */
-export function elementText(el: Pick<FrameElement, 'type' | 'value'>): Uint8Array {
-  const s = el.type === 'datavalue' ? sampleValue(el.value) : el.value
+export function elementText(el: Pick<FrameElement, 'type' | 'value' | 'format'>): Uint8Array {
+  const s = el.type === 'datavalue' ? sampleValue(el.value, el.format) : el.value
   return toFontText(s ?? '')
 }
 

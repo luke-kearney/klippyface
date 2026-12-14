@@ -168,6 +168,8 @@ export interface FrameElement {
   height?: number
   /** A bar's shape as JSON (see `BarConfig` in lib/bar.ts); '{}' for other elements. */
   barConfig?: string
+  /** How a data value that is a time is written (lib/timeFormat.ts); '' or absent = the default for its key. */
+  format?: string
 }
 
 export interface Sprite {

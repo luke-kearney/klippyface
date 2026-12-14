@@ -8,7 +8,7 @@ const KEY = 'klippyface.editor.layer'
 /** Everything that makes a layer what it is; where it sits in the stack isn't copied. */
 export type CopiedLayer = Pick<
   FrameElement,
-  'type' | 'value' | 'label' | 'color' | 'colorKey' | 'x' | 'y' | 'size' | 'width' | 'height' | 'barConfig'
+  'type' | 'value' | 'label' | 'color' | 'colorKey' | 'x' | 'y' | 'size' | 'width' | 'height' | 'barConfig' | 'format'
 >
 
 let memory: CopiedLayer | null = null
@@ -26,6 +26,7 @@ export function copyLayer(el: FrameElement): CopiedLayer {
     width: el.width,
     height: el.height,
     barConfig: el.barConfig,
+    format: el.format,
   }
   memory = layer
   try {

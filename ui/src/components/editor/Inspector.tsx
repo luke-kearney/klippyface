@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ClipboardCopy, Copy, Gauge, Image, Link2, Link2Off,
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { DURATION_FORMATS, TIME_OF_DAY_FORMATS, isDurationKey, isTimeOfDayKey } from '@/lib/timeFormat'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
 import { Slider } from '@/components/ui/slider'
@@ -72,6 +73,16 @@ function groupDataKeys(list: DataKey[], current: string): [string, DataKey[]][] 
   const groups = new Map<string, DataKey[]>()
   for (const k of all) groups.set(k.group, [...(groups.get(k.group) ?? []), k])
   return [...groups]
+}
+
+/** Select can't hold '' as a value */
+const DEFAULT_FORMAT = 'default'
+
+/** The time formats a data key can be shown in; none for a key that isn't a time. */
+function timeFormatsFor(key: string) {
+  if (isTimeOfDayKey(key)) return TIME_OF_DAY_FORMATS
+  if (isDurationKey(key)) return DURATION_FORMATS
+  return []
 }
 
 function DataKeySelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
@@ -355,7 +366,28 @@ export function ElementInspector({
       )}
       {element.type === 'datavalue' && (
         <Field label="Printer value" hint="Preview shows sample data. Centred on X/Y.">
-          <DataKeySelect value={element.value} onChange={(value) => onChange({ value })} />
+          <DataKeySelect
+            value={element.value}
+            // A format for the old kind of value would misread the new one
+            onChange={(value) => onChange({ value, format: timeFormatsFor(value).some((f) => f.value === element.format) ? element.format : '' })}
+          />
+        </Field>
+      )}
+      {element.type === 'datavalue' && timeFormatsFor(element.value).length > 0 && (
+        <Field label="Format" hint="Older firmware leaves time left and done-at off the screen.">
+          <Select value={element.format || DEFAULT_FORMAT} onValueChange={(v) => onChange({ format: v === DEFAULT_FORMAT ? '' : v })}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={DEFAULT_FORMAT}>Default ({timeFormatsFor(element.value) === DURATION_FORMATS ? '11h 32m' : '14:35'})</SelectItem>
+              {timeFormatsFor(element.value).map((f) => (
+                <SelectItem key={f.value} value={f.value}>
+                  {f.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
       )}
       {element.type === 'bar' && <BarFields element={element} onChange={onChange} mono={isMono(driverType)} panel={panel} />}

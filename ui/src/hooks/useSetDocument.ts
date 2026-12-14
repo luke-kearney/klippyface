@@ -23,6 +23,7 @@ const elementBody = (e: FrameElement): ElementInput => ({
   width: e.width ?? 0,
   height: e.height ?? 0,
   barConfig: e.barConfig ?? '{}',
+  format: e.format ?? '',
   sortOrder: e.sortOrder,
 })
 
