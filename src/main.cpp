@@ -334,6 +334,7 @@ void displayTask(void *pvParameters) {
                     char reason[ConfigHealth::REASON_LEN];
                     if (!ConfigHealth::error(reason, sizeof(reason))) ConfigHealth::fail("parse: not a config");
                 }
+                imageStore().resume();
             }
         }
 

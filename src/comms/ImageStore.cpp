@@ -17,6 +17,11 @@ static const uint32_t IN_USE_MS = 3000;
 // What images may take: half the spare PSRAM up to a megabyte, or this much without any
 static const uint32_t MAX_BUDGET = 1024 * 1024;
 static const uint32_t NO_PSRAM_BUDGET = 40 * 1024;
+// Without PSRAM, an image isn't kept if it leaves less free than this for WiFi, TLS and the rest
+static const uint32_t NO_PSRAM_MIN_FREE = 64 * 1024;
+// How long a hold for a config reload lasts at most, and how long it waits for a fetch under way
+static const uint32_t HOLD_MS = 20000;
+static const uint32_t HOLD_WAIT_MS = 5000;
 
 ImageStore& imageStore() {
     static ImageStore store;
@@ -50,7 +55,7 @@ const uint8_t* ImageStore::acquire(const String& id, uint32_t version, uint32_t 
         return entry.data;   // still locked: release() unlocks
     }
 
-    if (!entry.loading) {
+    if (!entry.loading && !holding()) {
         // An older version of the picture is no use to anyone
         if (entry.data) {
             delete[] entry.data;
@@ -94,7 +99,10 @@ void ImageStore::run() {
 
         uint8_t* data = nullptr;
         bool fetched = false;
-        if (request.bytes == 0 || request.bytes > _budget) {
+        _fetching = true;
+        if (holding()) {
+            // Asked for before a config reload began; the face asks again after it
+        } else if (request.bytes == 0 || request.bytes > _budget) {
             Serial.printf("[%s] '%s' is %u bytes: too large for this board (%u)\n",
                           TAG, request.id, (unsigned)request.bytes, (unsigned)_budget);
         } else {
@@ -110,6 +118,9 @@ void ImageStore::run() {
                 data = new (std::nothrow) uint8_t[request.bytes];
                 if (!data) {
                     Serial.printf("[%s] Out of memory for '%s' (%u bytes)\n", TAG, request.id, (unsigned)request.bytes);
+                } else if (!psramFound() && ESP.getFreeHeap() < NO_PSRAM_MIN_FREE) {
+                    Serial.printf("[%s] No room for '%s' (%u bytes): %u bytes would be left free\n",
+                                  TAG, request.id, (unsigned)request.bytes, (unsigned)ESP.getFreeHeap());
                 } else {
                     fetched = fetch(request, data);
                 }
@@ -119,8 +130,9 @@ void ImageStore::run() {
         if (xSemaphoreTake(_mutex, portMAX_DELAY) == pdTRUE) {
             Entry& entry = _entries[request.id];
             entry.loading = false;
-            // The config may have moved on to another version while this one was on its way
-            if (fetched && entry.version == request.version && entry.bytes == request.bytes) {
+            // The config may have moved on to another version while this one was on its way,
+            // or a reload may have begun and need the room
+            if (fetched && !holding() && entry.version == request.version && entry.bytes == request.bytes) {
                 entry.data = data;
                 entry.lastUsedMs = millis();
                 entry.failed = false;
@@ -135,9 +147,42 @@ void ImageStore::run() {
             xSemaphoreGive(_mutex);
         }
         delete[] data;
+        _fetching = false;
         // Faces redraw either way: with the picture, or to ask again later
         if (fetched) _generation++;
     }
+}
+
+bool ImageStore::holding() const {
+    return _hold && millis() - _holdSinceMs < HOLD_MS;
+}
+
+void ImageStore::makeWayForConfig() {
+    if (!_mutex || psramFound()) return;
+    _holdSinceMs = millis();
+    _hold = true;
+    // A fetch under way holds its bytes until it ends; it then sees the hold and drops them
+    uint32_t start = millis();
+    while (_fetching && millis() - start < HOLD_WAIT_MS) vTaskDelay(pdMS_TO_TICKS(10));
+    if (xSemaphoreTake(_mutex, portMAX_DELAY) != pdTRUE) return;
+    uint32_t freed = _used;
+    for (auto& kv : _entries) delete[] kv.second.data;
+    _entries.clear();
+    _used = 0;
+    xSemaphoreGive(_mutex);
+    if (freed) Serial.printf("[%s] Dropped %u KB of images for a config reload\n", TAG, (unsigned)(freed / 1024));
+}
+
+void ImageStore::resume() {
+    if (!_hold) return;
+    _hold = false;
+    // What was turned away during the hold is asked for straight away, not after RETRY_MS
+    if (_mutex && xSemaphoreTake(_mutex, portMAX_DELAY) == pdTRUE) {
+        for (auto& kv : _entries) kv.second.failed = false;
+        xSemaphoreGive(_mutex);
+    }
+    // Faces showing an image ask for it again
+    _generation++;
 }
 
 // Drops the images drawn longest ago until `bytes` more fit. Call with the mutex held.

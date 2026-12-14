@@ -33,6 +33,14 @@ public:
     // Bumped whenever an image arrives, so faces waiting on one redraw
     uint32_t generation() const { return _generation.load(); }
 
+    // On a board without PSRAM, images and a config reload share the chip's own
+    // RAM, and an image held through a reload leaves too little to parse it.
+    // makeWayForConfig() drops every image and stops fetching until resume(), or
+    // until HOLD_MS has passed in case resume() never comes. Both do nothing on
+    // a board with PSRAM.
+    void makeWayForConfig();
+    void resume();
+
 private:
     struct Entry {
         uint32_t version    = 0;
@@ -54,6 +62,7 @@ private:
     void run();
     bool fetch(const Request& request, uint8_t* into);
     bool makeRoom(uint32_t bytes);
+    bool holding() const;
 
     SemaphoreHandle_t       _mutex = nullptr;
     QueueHandle_t           _queue = nullptr;
@@ -61,6 +70,9 @@ private:
     uint32_t                _used = 0;
     uint32_t                _budget = 0;
     std::atomic<uint32_t>   _generation{0};
+    std::atomic<bool>       _hold{false};
+    std::atomic<uint32_t>   _holdSinceMs{0};
+    std::atomic<bool>       _fetching{false};
 
     String   _host;
     uint16_t _port = 0;

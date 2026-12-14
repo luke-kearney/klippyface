@@ -292,6 +292,8 @@ void ServerClient::fetchAndQueueConfig() {
     String mac = Settings::getNodeMac();
     bool svTlsVerify = Settings::getServerTlsVerify();
 
+    // Without PSRAM a reload needs the memory images take; the display task resumes them
+    imageStore().makeWayForConfig();
     // The server this socket is on, which may be a discovered one rather than the saved address
     char* jsonBuf = fetcher.fetchConfig(_host, _port, _useTls, svTlsVerify, mac);
     // Images named in the config come from the same server
@@ -299,6 +301,7 @@ void ServerClient::fetchAndQueueConfig() {
 
     if (!jsonBuf) {
         Serial.printf("[%s] Config fetch failed\n", TAG);
+        imageStore().resume();
         return;
     }
 
