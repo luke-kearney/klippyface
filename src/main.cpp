@@ -74,7 +74,8 @@ static void publishStatus() {
         // From settings, not the WiFi task's copy, which it may still be filling in
         static const String ssid = Settings::getWifiSsid();
         NodeStatus::set(NodeStatus::WifiConnecting, ssid.c_str(),
-                        wifiManager.failureText().c_str());
+                        wifiManager.failureText().c_str(),
+                        wifiManager.failureSignal().c_str());
         return;
     }
     if (signalAt == 0 || now - signalAt > SIGNAL_REFRESH_MS) {

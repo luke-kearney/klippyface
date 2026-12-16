@@ -35,10 +35,17 @@ static StatusText statusText(const NodeStatus::Snapshot& status) {
             break;
         case NodeStatus::WifiConnecting:
             text.title = "WiFi";
-            text.lines[0] = "Connecting to";
-            text.lines[1] = status.detail1;
-            text.lines[2] = status.detail2;
             text.problem = status.detail2[0] != '\0';
+            // With the signal to show as well, "Connecting to" makes room for it
+            if (status.detail3[0]) {
+                text.lines[0] = status.detail1;
+                text.lines[1] = status.detail2;
+                text.lines[2] = status.detail3;
+            } else {
+                text.lines[0] = "Connecting to";
+                text.lines[1] = status.detail1;
+                text.lines[2] = status.detail2;
+            }
             break;
         case NodeStatus::FindingServer:
             text.title = "Server";
