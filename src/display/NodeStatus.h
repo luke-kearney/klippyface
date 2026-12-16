@@ -11,7 +11,8 @@ public:
     enum Stage : uint8_t {
         Starting,
         Setup,              // not provisioned: setup access point is up. detail1: note
-        WifiConnecting,     // detail1: network name, detail2: why the last try failed
+        WifiConnecting,     // detail1: network name, detail2: why the last try failed,
+                            // detail3: signal at that failure
         FindingServer,      // looking for the server over mDNS. detail1: IP and signal
         ServerConnecting,   // detail1: server address, detail2: IP and signal
         ServerOffline,      // as ServerConnecting, after it hasn't answered for a while
@@ -28,10 +29,12 @@ public:
         Stage    stage = Starting;
         char     detail1[DETAIL_LEN] = "";
         char     detail2[DETAIL_LEN] = "";
+        char     detail3[DETAIL_LEN] = "";
         uint32_t version = 0;  // goes up whenever anything above changes
     };
 
-    static void set(Stage stage, const char* detail1 = "", const char* detail2 = "");
+    static void set(Stage stage, const char* detail1 = "", const char* detail2 = "",
+                    const char* detail3 = "");
     static Snapshot get();
 };
 

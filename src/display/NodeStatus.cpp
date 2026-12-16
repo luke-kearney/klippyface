@@ -24,17 +24,20 @@ static const char* stageName(NodeStatus::Stage stage) {
     return "?";
 }
 
-void NodeStatus::set(Stage stage, const char* detail1, const char* detail2) {
+void NodeStatus::set(Stage stage, const char* detail1, const char* detail2,
+                     const char* detail3) {
     bool stageChanged = false;
 
     portENTER_CRITICAL(&s_lock);
     if (stage != s_status.stage
             || strncmp(detail1, s_status.detail1, DETAIL_LEN - 1) != 0
-            || strncmp(detail2, s_status.detail2, DETAIL_LEN - 1) != 0) {
+            || strncmp(detail2, s_status.detail2, DETAIL_LEN - 1) != 0
+            || strncmp(detail3, s_status.detail3, DETAIL_LEN - 1) != 0) {
         stageChanged = stage != s_status.stage;
         s_status.stage = stage;
         strlcpy(s_status.detail1, detail1, DETAIL_LEN);
         strlcpy(s_status.detail2, detail2, DETAIL_LEN);
+        strlcpy(s_status.detail3, detail3, DETAIL_LEN);
         s_status.version++;
     }
     portEXIT_CRITICAL(&s_lock);

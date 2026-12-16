@@ -231,7 +231,7 @@ Until the server's config arrives a node has no faces, so the firmware draws its
 | `NoDisplays` | Add a display on the Nodes page | Config has no usable display |
 | `Online` | (faces) | Config applied and connected |
 
-WiFi failure text comes from the disconnect reason code (`WifiManager::failureText()`): network not found, wrong password, router didn't reply, router refused, signal lost, or "No IP from router" when it joined but got no address for 8 s. The code is also in the serial log: `[WIFI] Disconnected (reason 201: Network not found)`.
+WiFi failure text comes from the disconnect reason code (`WifiManager::failureText()`): network not found, wrong password, router didn't reply, router refused, signal lost, or "No IP from router" when it joined but got no address for 8 s. The code is also in the serial log, with the signal reported at that disconnect: `[WIFI] Disconnected (reason 201: Network not found, signal 0 dBm)`. When the driver reports a signal, the screen shows it under the reason (`WifiManager::failureSignal()`, e.g. `Signal -61dBm`), and the "Connecting to" line makes way for it. `begin()` counts as the first attempt, so `tick()` doesn't call `reconnect()` until 10 s later.
 
 **When it shows.** Always while there is no config. With a config, once the node has been offline (any stage but `Online`) for 30 s, so a server restart doesn't flash it. A display with a group mapped to `wifi:disconnected` or `server:disconnected` shows that face instead when that is what's wrong. `ServerStopped` skips the wait and turns every display off at once.
 
